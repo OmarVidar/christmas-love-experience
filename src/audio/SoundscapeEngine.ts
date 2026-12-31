@@ -11,6 +11,14 @@ export class SoundscapeEngine {
   private masterGain: GainNode | null = null;
   private ambientGain: GainNode | null = null;
   private musicEl: HTMLAudioElement | null = null;
+  private musicGain: GainNode | null = null;
+  private musicSourceAttached = false;
+  private cueEl: HTMLAudioElement | null = null;
+  private cueGain: GainNode | null = null;
+  private cueSourceAttached = false;
+  private crossfadeRaf: number | null = null;
+  private crossfadeTimeout: number | null = null;
+  private targetMusicVol = 0.50;
   private unlocked = false;
   private muted = false;
   private optionalMusicUrl: string | null;
@@ -18,7 +26,7 @@ export class SoundscapeEngine {
   constructor(optionalMusicUrl: string | null = null) {
     this.optionalMusicUrl = optionalMusicUrl;
     if (this.optionalMusicUrl && typeof window !== 'undefined') {
-      this.initMusicElement();
+      this.initMusicDecks();
       // Attempt immediate playback for browsers that allow it, and auto-arm on the very first touch/click/key!
       void this.musicEl?.play().catch(() => {});
       const autoStart = (): void => {
@@ -34,13 +42,51 @@ export class SoundscapeEngine {
     }
   }
 
-  private initMusicElement(): void {
-    if (this.musicEl || !this.optionalMusicUrl) return;
-    this.musicEl = new Audio(this.optionalMusicUrl);
-    this.musicEl.loop = true;
-    this.musicEl.preload = 'auto';
-    this.musicEl.volume = 0.50;
-    this.musicEl.muted = this.muted;
+  private initMusicDecks(): void {
+    if (!this.optionalMusicUrl) return;
+    if (!this.musicEl) {
+      this.musicEl = new Audio(this.optionalMusicUrl);
+      this.musicEl.loop = true;
+      this.musicEl.preload = 'auto';
+      this.musicEl.volume = this.targetMusicVol;
+      this.musicEl.muted = this.muted;
+    }
+    if (!this.cueEl) {
+      // Secondary pre-buffered deck enables seamless click-free equal-power crossfades with zero audio cuts!
+      this.cueEl = new Audio(this.optionalMusicUrl);
+      this.cueEl.loop = true;
+      this.cueEl.preload = 'auto';
+      this.cueEl.volume = 0;
+      this.cueEl.muted = this.muted;
+    }
+  }
+
+  private ensureWebAudioDeckRouting(): void {
+    if (!this.ctx) return;
+    if (this.musicEl && !this.musicSourceAttached) {
+      try {
+        const src = this.ctx.createMediaElementSource(this.musicEl);
+        this.musicGain = this.ctx.createGain();
+        this.musicGain.gain.value = this.muted ? 0.0001 : this.targetMusicVol;
+        src.connect(this.musicGain).connect(this.ctx.destination);
+        this.musicEl.volume = 1.0; // Volume now controlled sample-accurately by GainNode (works on iOS Safari too!)
+        this.musicSourceAttached = true;
+      } catch {
+        // Keep native HTMLAudioElement volume fallback
+      }
+    }
+    if (this.cueEl && !this.cueSourceAttached) {
+      try {
+        const src = this.ctx.createMediaElementSource(this.cueEl);
+        this.cueGain = this.ctx.createGain();
+        this.cueGain.gain.value = 0.0001;
+        src.connect(this.cueGain).connect(this.ctx.destination);
+        this.cueEl.volume = 1.0;
+        this.cueSourceAttached = true;
+      } catch {
+        // Keep native fallback
+      }
+    }
   }
 
   public get isEnabled(): boolean {
@@ -49,61 +95,156 @@ export class SoundscapeEngine {
   }
 
   public unlock(): void {
-    this.initMusicElement();
+    this.initMusicDecks();
+
+    if (!this.unlocked) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        try {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+          this.masterGain.gain.exponentialRampToValueAtTime(0.65, this.ctx.currentTime + 1.2);
+          this.masterGain.connect(this.ctx.destination);
+          this.unlocked = true;
+          this.startWinterAmbience();
+        } catch {
+          // Gracefully operate silently
+        }
+      }
+    } else if (this.ctx?.state === 'suspended') {
+      void this.ctx.resume();
+    }
+
+    this.ensureWebAudioDeckRouting();
     if (this.musicEl && !this.muted && this.musicEl.paused) {
       void this.musicEl.play().catch(() => {});
     }
-
-    if (this.unlocked) {
-      if (this.ctx?.state === 'suspended') {
-        void this.ctx.resume();
-      }
-      return;
-    }
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-
-    try {
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-      this.masterGain.gain.exponentialRampToValueAtTime(0.65, this.ctx.currentTime + 1.2);
-      this.masterGain.connect(this.ctx.destination);
-      this.unlocked = true;
-
-      this.startWinterAmbience();
-    } catch {
-      // Gracefully operate silently
-    }
   }
 
-  /** Jump cleanly to a dramatic timestamp in the soundtrack (e.g. 59s chorus drop for the fireworks!) */
-  public seekMusicTo(seconds: number, targetVolume = 0.64): void {
-    if (!this.optionalMusicUrl) return;
-    this.initMusicElement();
-    const el = this.musicEl;
-    if (!el) return;
+  /**
+   * Seamlessly transitions into a target timestamp (e.g. 59s chorus drop) WITHOUT any abrupt audio cut/split!
+   * Uses a 2.2s equal-power cosine crossfade from the pre-chorus buildup (56.8s -> 59.0s),
+   * or rides straight in untouched if the song is already naturally approaching 0:59!
+   * Returns the exact delay (in seconds) until the song reaches `targetSec` so fireworks burst right on beat.
+   */
+  public crossfadeMusicTo(targetSec: number, targetVolume = 0.64, fadeDurationSec = 2.2): number {
+    this.targetMusicVol = targetVolume;
+    if (!this.optionalMusicUrl) return 1.2;
+    this.unlock();
+    this.initMusicDecks();
+    this.ensureWebAudioDeckRouting();
 
-    const applySeekAndPlay = (): void => {
+    if (this.crossfadeRaf !== null) {
+      window.cancelAnimationFrame(this.crossfadeRaf);
+      this.crossfadeRaf = null;
+    }
+    if (this.crossfadeTimeout !== null) {
+      window.clearTimeout(this.crossfadeTimeout);
+      this.crossfadeTimeout = null;
+    }
+
+    const active = this.musicEl;
+    const incoming = this.cueEl;
+    if (!active || !incoming) return 1.2;
+
+    // If the playing track is already naturally within [targetSec - 4.5s .. targetSec + 2.0s],
+    // NEVER cut or interrupt it — just swell smoothly into the drop!
+    if (!active.paused && active.currentTime >= targetSec - 4.5 && active.currentTime <= targetSec + 2.0) {
+      this.rampMusicGain(this.musicGain, active, this.muted ? 0.0001 : targetVolume, 1.2);
+      return Math.max(0.15, Math.min(2.4, targetSec - active.currentTime));
+    }
+
+    const startFromSec = Math.max(0, targetSec - fadeDurationSec);
+
+    const beginCrossfade = (): void => {
       try {
-        el.currentTime = seconds;
+        incoming.currentTime = startFromSec;
       } catch {
-        // Ignore if duration is shorter
+        // Ignore seek errors on short tracks
       }
-      el.volume = targetVolume;
-      if (!this.muted) {
-        void el.play().catch(() => {});
+      incoming.muted = this.muted;
+
+      // Sample-accurate Web Audio API equal-power cosine/sine curve (silky smooth on iOS Safari & desktop!)
+      if (this.ctx && this.musicGain && this.cueGain) {
+        const now = this.ctx.currentTime;
+        const steps = 32;
+        const outCurve = new Float32Array(steps);
+        const inCurve = new Float32Array(steps);
+        const startOut = this.muted ? 0.0001 : Math.max(0.0001, this.musicGain.gain.value);
+        const endIn = this.muted ? 0.0001 : targetVolume;
+        for (let i = 0; i < steps; i++) {
+          const u = i / (steps - 1);
+          outCurve[i] = Math.max(0.0001, startOut * Math.cos(u * Math.PI * 0.5));
+          inCurve[i] = Math.max(0.0001, endIn * Math.sin(u * Math.PI * 0.5));
+        }
+        this.musicGain.gain.cancelScheduledValues(now);
+        this.cueGain.gain.cancelScheduledValues(now);
+        this.musicGain.gain.setValueCurveAtTime(outCurve, now, fadeDurationSec);
+        this.cueGain.gain.setValueCurveAtTime(inCurve, now, fadeDurationSec);
+        if (!this.muted) {
+          void incoming.play().catch(() => {});
+        }
+
+        // Swap decks cleanly once outgoing deck has faded completely to silence
+        this.crossfadeTimeout = window.setTimeout(() => {
+          this.crossfadeTimeout = null;
+          active.pause();
+          this.swapMusicDecks();
+        }, Math.round(fadeDurationSec * 1000) + 80);
+      } else {
+        // Fallback RAF cosine crossfade when Web Audio isn't active
+        incoming.volume = 0;
+        if (!this.muted) void incoming.play().catch(() => {});
+        const t0 = performance.now();
+        const startOut = active.volume;
+        const tick = (nowMs: number): void => {
+          const u = Math.min(1, (nowMs - t0) / (fadeDurationSec * 1000));
+          active.volume = Math.max(0, startOut * Math.cos(u * Math.PI * 0.5));
+          incoming.volume = Math.min(1, targetVolume * Math.sin(u * Math.PI * 0.5));
+          if (u < 1) {
+            this.crossfadeRaf = window.requestAnimationFrame(tick);
+          } else {
+            this.crossfadeRaf = null;
+            active.pause();
+            this.swapMusicDecks();
+          }
+        };
+        this.crossfadeRaf = window.requestAnimationFrame(tick);
       }
     };
 
-    if (el.readyState >= 1) {
-      applySeekAndPlay();
+    if (incoming.readyState >= 1) {
+      beginCrossfade();
     } else {
-      el.addEventListener('loadedmetadata', applySeekAndPlay, { once: true });
-      el.load();
-      if (!this.muted) {
-        void el.play().catch(() => {});
-      }
+      incoming.addEventListener('loadedmetadata', beginCrossfade, { once: true });
+      incoming.load();
+    }
+
+    return fadeDurationSec;
+  }
+
+  private swapMusicDecks(): void {
+    const tmpEl = this.musicEl;
+    this.musicEl = this.cueEl;
+    this.cueEl = tmpEl;
+
+    const tmpGain = this.musicGain;
+    this.musicGain = this.cueGain;
+    this.cueGain = tmpGain;
+
+    const tmpAtt = this.musicSourceAttached;
+    this.musicSourceAttached = this.cueSourceAttached;
+    this.cueSourceAttached = tmpAtt;
+  }
+
+  private rampMusicGain(gain: GainNode | null, el: HTMLAudioElement | null, vol: number, durSec: number): void {
+    if (this.ctx && gain) {
+      const now = this.ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(Math.max(0.0001, vol), now, durSec * 0.35);
+    } else if (el) {
+      el.volume = Math.max(0, Math.min(1, vol));
     }
   }
 
@@ -121,9 +262,13 @@ export class SoundscapeEngine {
     }
     if (this.musicEl) {
       this.musicEl.muted = this.muted;
+      this.rampMusicGain(this.musicGain, this.musicEl, this.muted ? 0.0001 : this.targetMusicVol, 0.25);
       if (!this.muted && this.musicEl.paused) {
         void this.musicEl.play().catch(() => {});
       }
+    }
+    if (this.cueEl) {
+      this.cueEl.muted = this.muted;
     }
     return !this.muted;
   }
@@ -133,8 +278,9 @@ export class SoundscapeEngine {
       const base = this.optionalMusicUrl ? 0.014 : 0.068;
       this.ambientGain.gain.setTargetAtTime(quiet ? base * 0.48 : base, this.ctx.currentTime, 0.8);
     }
-    if (this.musicEl) {
-      this.musicEl.volume = quiet ? 0.30 : 0.44;
+    this.targetMusicVol = quiet ? 0.34 : 0.50;
+    if (!this.muted) {
+      this.rampMusicGain(this.musicGain, this.musicEl, this.targetMusicVol, 0.9);
     }
   }
 

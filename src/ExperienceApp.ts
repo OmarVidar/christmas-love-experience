@@ -81,6 +81,7 @@ export class ExperienceApp {
   private mailboxPhaseTimer = 0;
   private ch1HeadlineStage = 0;
   private ch11SecondaryShown = false;
+  private fireworksDuration = 11.2;
   private bouquetWaitTapLight!: THREE.Sprite;
 
   // Saved asset references for secondary preload
@@ -893,8 +894,9 @@ export class ExperienceApp {
       }
 
       case 'CH11_FIREWORKS': {
-        // Jump the soundtrack right to 0:59 for the epic sky fireworks show spelling "Merry Christmas, Turan"!
-        this.audio.seekMusicTo(59, 0.64);
+        // Seamless equal-power crossfade into 0:59 (zero audio cut/split!), syncing the first big sky explosion right onto the beat!
+        const dropDelay = this.audio.crossfadeMusicTo(59, 0.64, 2.2);
+        this.fireworksDuration = dropDelay + 8.6;
         this.world.targetWarmth = 0.92;
         this.world.snapTreeLit(true);
         this.world.snapArchBloomed(true);
@@ -917,7 +919,7 @@ export class ExperienceApp {
         this.couple.girlfriend.targetHeadYaw = 0;
         this.couple.boyfriend.targetHeadYaw = 0;
 
-        this.fireworks.startShow();
+        this.fireworks.startShow(dropDelay);
         this.ui.setCopy('', '', 'Look up at the winter sky…');
 
         // Low heroic angle looking up past the couple into the starry twilight sky where the fireworks spell "Merry Christmas, Turan"!
@@ -1476,10 +1478,10 @@ export class ExperienceApp {
       }
 
       case 'CH11_FIREWORKS': {
-        if (t > 5.4) {
+        if (t > this.fireworksDuration - 4.4) {
           this.ui.setHint('');
         }
-        if (t > 9.8) {
+        if (t > this.fireworksDuration) {
           this.story.transition('CH11_FINALE');
         }
         break;

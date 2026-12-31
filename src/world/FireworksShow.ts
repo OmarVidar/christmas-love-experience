@@ -250,7 +250,7 @@ export class FireworksShow {
     }
   }
 
-  public startShow(): void {
+  public startShow(dropDelaySec = 2.2): void {
     this.active = true;
     this.showTime = 0;
     this.textBurstTime = -1;
@@ -269,12 +269,13 @@ export class FireworksShow {
     this.textPoints.geometry.attributes.position.needsUpdate = true;
     for (const sp of this.rocketHeads) sp.visible = false;
 
-    // Choreographed 6-rocket winter sky sequence synced right to the 0:59 chorus drop,
-    // culminating in sparkling 3D "Merry Christmas, Turan" sky letters!
+    // Rockets rise gracefully during the seamless crossfade buildup so the FIRST BIG DOUBLE EXPLOSION
+    // hits right on exact 0:59.0 of the song, building to "Merry Christmas, Turan" at the chorus peak!
+    const drop = Math.max(0.85, dropDelaySec);
     this.rockets = [
       {
-        launchAt: 0.04,
-        burstAt: 0.92,
+        launchAt: Math.max(0.05, drop - 1.25),
+        burstAt: drop,
         start: new THREE.Vector3(-2.6, 0.4, -24.5),
         apex: new THREE.Vector3(-2.1, 5.1, -24.5),
         palette: [0xffe096, 0xffc66e, 0xfff4dd],
@@ -282,8 +283,8 @@ export class FireworksShow {
         bursted: false,
       },
       {
-        launchAt: 0.72,
-        burstAt: 1.68,
+        launchAt: Math.max(0.12, drop - 1.15),
+        burstAt: drop + 0.08,
         start: new THREE.Vector3(1.2, 0.4, -24.8),
         apex: new THREE.Vector3(0.85, 5.5, -24.8),
         palette: [0xff9eb6, 0xe85a7a, 0xffe4ec],
@@ -291,8 +292,8 @@ export class FireworksShow {
         bursted: false,
       },
       {
-        launchAt: 1.55,
-        burstAt: 2.55,
+        launchAt: drop + 0.45,
+        burstAt: drop + 1.40,
         start: new THREE.Vector3(-0.75, 0.4, -25.0),
         apex: new THREE.Vector3(-0.95, 6.0, -25.0),
         palette: [0xfff4e0, 0xd8c4ff, 0xffd58c],
@@ -300,8 +301,8 @@ export class FireworksShow {
         bursted: false,
       },
       {
-        launchAt: 2.45,
-        burstAt: 3.45,
+        launchAt: drop + 1.35,
+        burstAt: drop + 2.30,
         start: new THREE.Vector3(-2.8, 0.4, -24.2),
         apex: new THREE.Vector3(-2.35, 4.7, -24.2),
         palette: [0xffc478, 0xff98aa, 0xfff0d6],
@@ -309,18 +310,18 @@ export class FireworksShow {
         bursted: false,
       },
       {
-        launchAt: 2.55,
-        burstAt: 3.55,
+        launchAt: drop + 1.45,
+        burstAt: drop + 2.40,
         start: new THREE.Vector3(1.4, 0.4, -24.2),
         apex: new THREE.Vector3(1.05, 4.85, -24.2),
         palette: [0xffd88c, 0xffb2c6, 0xfff4e4],
         launched: false,
         bursted: false,
       },
-      // GRAND FINALE TEXT ROCKET -> bursts into "Merry Christmas, Turan"!
+      // GRAND FINALE TEXT ROCKET -> detonates & crystallizes into "Merry Christmas, Turan"!
       {
-        launchAt: 3.65,
-        burstAt: 4.80,
+        launchAt: drop + 2.45,
+        burstAt: drop + 3.60,
         start: new THREE.Vector3(-0.75, 0.3, -24.6),
         apex: this.textCenter.clone(),
         palette: [0xffe49c, 0xfff6e6, 0xffb4c6],
