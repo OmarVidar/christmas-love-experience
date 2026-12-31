@@ -35,9 +35,25 @@ assert.ok(fs.existsSync(manifestPath), 'dist/models/manifest.json must exist');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 assert.ok(typeof manifest.autoLoadAll === 'boolean' && Array.isArray(manifest.available), 'manifest.json structure valid');
 
-// Ensure no self-built GLBs were left in dist/models/ per user request
-const distModels = fs.readdirSync(path.join(DIST, 'models'));
-assert.ok(!distModels.some((f) => f.endsWith('.glb')), 'dist/models/ should contain no pre-generated GLBs');
+// Verify all 6 production GLB models are bundled into dist/models/ with valid glTF binary headers
+const requiredGlbs = [
+  'girlfriend.glb',
+  'boyfriend.glb',
+  'rose_bloom.glb',
+  'bouquet_wrap.glb',
+  'props_world.glb',
+  'gift_box.glb',
+];
+assert.equal(manifest.autoLoadAll, true, 'manifest.json must enable autoLoadAll for shipped GLBs');
+let totalGlbBytes = 0;
+for (const glb of requiredGlbs) {
+  const gp = path.join(DIST, 'models', glb);
+  assert.ok(fs.existsSync(gp), `Missing production 3D asset in dist/models/: ${glb}`);
+  const buf = fs.readFileSync(gp);
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF', `${glb} must have valid binary glTF magic header`);
+  totalGlbBytes += buf.byteLength;
+}
+console.log(`  OK: All 6 production GLB models verified (${(totalGlbBytes / 1024 / 1024).toFixed(2)} MB total).`);
 
 console.log(`  OK: ${assetRefs.length} fingerprinted bundle assets verified, relative paths valid, manifest valid.`);
 

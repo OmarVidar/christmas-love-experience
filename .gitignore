@@ -3,3 +3,6 @@ dist/
 .DS_Store
 *.log
 tools/blender/renders/
+tools/assets/renders/
+__pycache__/
+*.pyc

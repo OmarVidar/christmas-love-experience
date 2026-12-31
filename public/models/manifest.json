@@ -1,4 +1,11 @@
 {
-  "autoLoadAll": false,
-  "available": []
+  "autoLoadAll": true,
+  "available": [
+    "girlfriend.glb",
+    "boyfriend.glb",
+    "rose_bloom.glb",
+    "bouquet_wrap.glb",
+    "props_world.glb",
+    "gift_box.glb"
+  ]
 }

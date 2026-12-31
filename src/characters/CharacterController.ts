@@ -51,7 +51,10 @@ export class CharacterRig {
   private bones = new Map<string, BoneEntry>();
   private eyelidL: THREE.Object3D | null = null;
   private eyelidR: THREE.Object3D | null = null;
+  private eyelidMeshL: THREE.Object3D | null = null;
+  private eyelidMeshR: THREE.Object3D | null = null;
   private smileCrescents: THREE.Object3D | null = null;
+  private smileMesh: THREE.Object3D | null = null;
 
   // Modular sockets for props (gift box, bouquet, envelope)
   public readonly rightHandSocket = new THREE.Group();
@@ -137,9 +140,14 @@ export class CharacterRig {
         mesh.receiveShadow = true;
         mesh.frustumCulled = false; // Prevent skinned bounds culling edge cases
       }
-      if (obj.name.includes('Eyelid_L')) this.eyelidL = obj;
-      if (obj.name.includes('Eyelid_R')) this.eyelidR = obj;
-      if (obj.name.includes('SmileCrescents')) this.smileCrescents = obj;
+      if (obj.name === 'Expr_Eyelid_L') this.eyelidL = obj;
+      if (obj.name === 'Expr_Eyelid_R') this.eyelidR = obj;
+      if (obj.name === 'Expr_SmileCrescents') this.smileCrescents = obj;
+      if ((obj as THREE.Mesh).isMesh) {
+        if (obj.name.includes('Eyelid_L')) this.eyelidMeshL = obj;
+        if (obj.name.includes('Eyelid_R')) this.eyelidMeshR = obj;
+        if (obj.name.includes('SmileCrescents')) this.smileMesh = obj;
+      }
     });
 
     for (const [canonical, aliases] of Object.entries(BONE_ALIASES)) {
@@ -156,11 +164,11 @@ export class CharacterRig {
       }
     }
 
-    // Ensure SmileCrescents starts cleanly hidden
-    if (this.smileCrescents) {
-      this.smileCrescents.scale.set(0.001, 0.001, 0.001);
-      this.smileCrescents.visible = false;
-    }
+    // Ensure eyelid & happy-smile overlays start cleanly hidden at rest
+    if (this.eyelidMeshL) this.eyelidMeshL.visible = false;
+    if (this.eyelidMeshR) this.eyelidMeshR.visible = false;
+    if (this.smileMesh) this.smileMesh.visible = false;
+    if (this.smileCrescents) this.smileCrescents.scale.set(0.001, 0.001, 0.001);
   }
 
   /**
@@ -593,21 +601,19 @@ export class CharacterRig {
     }
 
     // Close eyelids both during natural blink and during joyful '^ ^' smile!
+    // Note: glTF Y-up maps vertical eyelid height along bone Y axis
     const cover = Math.max(blinkAmt, this.happySmile);
-    const lidScaleZ = Math.max(0.001, cover * 1.04);
-    if (this.eyelidL) {
-      this.eyelidL.scale.set(1, 1, lidScaleZ);
-      this.eyelidL.visible = cover > 0.05;
-    }
-    if (this.eyelidR) {
-      this.eyelidR.scale.set(1, 1, lidScaleZ);
-      this.eyelidR.visible = cover > 0.05;
-    }
-    if (this.smileCrescents) {
-      const s = clamp(this.happySmile, 0, 1);
-      this.smileCrescents.visible = s > 0.08;
-      this.smileCrescents.scale.set(s, s, s);
-    }
+    const lidScaleY = Math.max(0.001, cover * 1.04);
+    const showLids = cover > 0.05;
+    if (this.eyelidL) this.eyelidL.scale.set(1, lidScaleY, 1);
+    if (this.eyelidR) this.eyelidR.scale.set(1, lidScaleY, 1);
+    if (this.eyelidMeshL) this.eyelidMeshL.visible = showLids;
+    if (this.eyelidMeshR) this.eyelidMeshR.visible = showLids;
+
+    const s = clamp(this.happySmile, 0, 1);
+    const showSmile = s > 0.08;
+    if (this.smileCrescents) this.smileCrescents.scale.set(s || 0.001, s || 0.001, s || 0.001);
+    if (this.smileMesh) this.smileMesh.visible = showSmile;
   }
 
   /**
