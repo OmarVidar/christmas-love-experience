@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SoundscapeEngine } from './audio/SoundscapeEngine';
 import { CameraDirector } from './camera/CameraDirector';
 import { CoupleController } from './characters/CharacterController';
@@ -13,6 +17,7 @@ import { OverlayUI } from './ui/OverlayUI';
 import { EnvelopeCloseup } from './world/EnvelopeCloseup';
 import { EnvironmentEffects } from './world/EnvironmentEffects';
 import { BouquetChoreography, type BloomingRose } from './world/InteractiveFlowers';
+import { createTwilightStudioEnvironment } from './world/StudioEnvironment';
 import { ViewportEdgeFlowers } from './world/ViewportEdgeFlowers';
 import { WinterWorld } from './world/WinterWorld';
 import { WorldLayout } from './world/WorldLayout';
@@ -26,6 +31,9 @@ import { WorldLayout } from './world/WorldLayout';
 export class ExperienceApp {
   private hostEl: HTMLElement;
   private renderer: THREE.WebGLRenderer;
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private envTexture: THREE.Texture | null = null;
   private scene: THREE.Scene;
   private perf: PerformanceManager;
   private assets = new AssetLoader();
@@ -101,19 +109,33 @@ export class ExperienceApp {
     this.renderer.setSize(hostEl.clientWidth || window.innerWidth, hostEl.clientHeight || window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.shadowMap.enabled = this.perf.settings.shadowsEnabled;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     hostEl.appendChild(this.renderer.domElement);
 
-    // Deep midnight-purple / charcoal atmospheric scene & soft distance fog
+    // Deep midnight-purple / charcoal atmospheric scene + baked twilight studio PMREM IBL!
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x18111e);
-    this.scene.fog = new THREE.FogExp2(0x1c1424, 0.036);
+    this.scene.background = new THREE.Color(0x18111f);
+    this.scene.fog = new THREE.FogExp2(0x1b1223, 0.038);
+    this.envTexture = createTwilightStudioEnvironment(this.renderer);
+    this.scene.environment = this.envTexture;
+    this.scene.environmentIntensity = 0.88;
 
     const aspect = (hostEl.clientWidth || window.innerWidth) / Math.max(1, hostEl.clientHeight || window.innerHeight);
     this.cameraDirector = new CameraDirector(aspect);
     this.scene.add(this.cameraDirector.camera);
+
+    // Feature-film soft optical bloom for lanterns, snow highlights, golden sparks & rose cores
+    if (this.perf.settings.tier !== 'low') {
+      const w = hostEl.clientWidth || window.innerWidth;
+      const h = Math.max(1, hostEl.clientHeight || window.innerHeight);
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.cameraDirector.camera));
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.72, 0.80);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    }
 
     this.interactions = new InteractionManager(this.renderer.domElement, this.cameraDirector.camera, {
       onFirstGesture: () => {
@@ -323,13 +345,13 @@ export class ExperienceApp {
     this.effects.targetSnowOpacity = 0.0;
     this.effects.snowSpeedScale = 1.0;
 
-    // Immediate opening camera focused low on dark snow clearing where single snowflake drifts down
+    // Immediate opening camera framed hero-sized on snow clearing (exact Panel 1 studio framing!)
     this.cameraDirector.setShot(
       {
-        position: new THREE.Vector3(0.45, 0.92, 22.8),
-        lookAt: new THREE.Vector3(0.0, 0.45, 20.5),
-        fov: 40,
-        portraitDistanceScale: 1.15,
+        position: new THREE.Vector3(0.46, 0.86, 22.35),
+        lookAt: new THREE.Vector3(0.0, 0.48, 20.5),
+        fov: 37,
+        portraitDistanceScale: 1.08,
       },
       2.0,
       true,
@@ -452,10 +474,10 @@ export class ExperienceApp {
 
         this.cameraDirector.setShot(
           {
-            position: new THREE.Vector3(0.42, 1.02, 23.15),
-            lookAt: new THREE.Vector3(0.0, 0.56, 20.5),
-            fov: 38,
-            portraitDistanceScale: 1.15,
+            position: new THREE.Vector3(0.38, 0.90, 22.45),
+            lookAt: new THREE.Vector3(0.0, 0.54, 20.5),
+            fov: 36,
+            portraitDistanceScale: 1.08,
           },
           2.4,
         );
@@ -1113,31 +1135,30 @@ export class ExperienceApp {
 
     switch (st) {
       case 'CH1_WAKE_DARK': {
-        // 0.0s..2.2s single snowflake lands -> clearing gradually illuminates -> lanterns wake sequentially!
-        if (t > 1.2) {
-          this.world.targetBrightness = 0.45;
+        // 0.0s..1.8s single snowflake lands -> clearing gradually illuminates -> lanterns wake sequentially!
+        if (t > 0.85) {
+          this.world.targetBrightness = 0.52;
           this.world.setLanternLit('lan_start_1', true);
         }
-        if (t > 2.2) {
-          this.world.targetBrightness = 0.85;
+        if (t > 1.65) {
+          this.world.targetBrightness = 0.92;
           this.world.setLanternLit('lan_start_2', true);
-          this.effects.targetSnowOpacity = 0.45;
+          this.effects.targetSnowOpacity = 0.50;
         }
-        if (t > 2.6 && this.ch1HeadlineStage === 0) {
+        if (t > 2.0 && this.ch1HeadlineStage === 0) {
           this.ch1HeadlineStage = 1;
           this.ui.setCopy(PERSONALIZATION.chapters.ch1Greeting, '', '');
-          // Girlfriend turns warmly toward camera!
           this.couple.girlfriend.targetHeadYaw = 0.12;
         }
-        if (t > 2.8) {
+        if (t > 2.1) {
           this.couple.girlfriend.root.rotation.y = dampAngle(
             this.couple.girlfriend.root.rotation.y,
-            0.05,
-            2.4,
+            0.08,
+            2.6,
             dt,
           );
         }
-        if (t > 4.2) {
+        if (t > 3.1) {
           this.story.transition('CH1_HAND_OFFER');
         }
         break;
@@ -1447,13 +1468,19 @@ export class ExperienceApp {
     this.perf.sampleFrame(dt);
 
     this.updateStoryFrame(dt);
-    this.renderer.render(this.scene, this.cameraDirector.camera);
+    if (this.composer && this.perf.settings.tier !== 'low') {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.cameraDirector.camera);
+    }
   };
 
   private onResize = (): void => {
     const w = this.hostEl.clientWidth || window.innerWidth;
     const h = Math.max(1, this.hostEl.clientHeight || window.innerHeight);
     this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.resolution.set(w, h);
     this.cameraDirector.handleResize(w / h);
     this.edgeFlowers?.updateLayoutForAspect(w / h);
   };
@@ -1507,6 +1534,8 @@ export class ExperienceApp {
     window.removeEventListener('orientationchange', this.onResize);
     window.removeEventListener('keydown', this.onKeyDown);
     this.interactions.dispose();
+    this.envTexture?.dispose();
+    this.composer?.dispose();
     this.renderer.dispose();
   }
 }

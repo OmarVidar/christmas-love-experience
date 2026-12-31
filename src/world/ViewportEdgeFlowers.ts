@@ -35,10 +35,14 @@ export class ViewportEdgeFlowers {
     this.cameraRef = camera;
     this.group.name = 'ViewportEdgeFlowers';
 
-    // Dedicated soft rim light in camera space so foreground edge roses always glow softly like Panel 1-6!
-    this.light = new THREE.PointLight(0xffd7b8, 1.35, 3.2);
-    this.light.position.set(0.0, 0.45, -0.45);
+    // Dual warm studio lights in camera space so foreground corner roses glow lushly like Panels 1-6!
+    this.light = new THREE.PointLight(0xffe0be, 2.4, 3.6);
+    this.light.position.set(-0.25, 0.38, -0.45);
     this.group.add(this.light);
+
+    const rimLight = new THREE.PointLight(0xf6a9b6, 1.4, 3.4);
+    rimLight.position.set(0.45, -0.15, -0.55);
+    this.group.add(rimLight);
 
     const configs = [
       // Bottom-left ivory bud/rose (Panel 3, 5)

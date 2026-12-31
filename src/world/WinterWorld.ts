@@ -4,6 +4,7 @@ import { AssetLoader } from '../core/AssetLoader';
 import { clamp, damp, easeInOutCubic, easeOutBack, easeOutCubic } from '../core/Easing';
 import type { EnvironmentEffects } from './EnvironmentEffects';
 import { BloomingRose, ROSE_PALETTES, type RosePalette } from './InteractiveFlowers';
+import { createMidnightPlumBackdrop } from './StudioEnvironment';
 import type { WorldLayout } from './WorldLayout';
 
 interface LanternInstance {
@@ -43,8 +44,10 @@ export class WinterWorld {
   public readonly hemiLight: THREE.HemisphereLight;
   public readonly moonLight: THREE.DirectionalLight;
   public readonly coupleWarmLight: THREE.PointLight;
+  public readonly coupleRimLight: THREE.PointLight;
   public readonly featureLightA: THREE.PointLight;
   public readonly featureLightB: THREE.PointLight;
+  public readonly skyBackdrop: THREE.Mesh;
 
   // Persistent stamped footprints in snow
   private footprintMesh: THREE.InstancedMesh;
@@ -140,12 +143,16 @@ export class WinterWorld {
     this.glowTex = this.createRadialGlowTexture();
     this.ringTex = this.createIceRippleTexture();
 
-    // 1. Soft Cinematic Lighting matching deep midnight-plum & warm amber lanterns
-    this.hemiLight = new THREE.HemisphereLight(0x8872a8, 0x24192a, 0.72);
+    // 0. Velvety radial midnight-plum atmospheric backdrop dome
+    this.skyBackdrop = createMidnightPlumBackdrop();
+    this.group.add(this.skyBackdrop);
+
+    // 1. Soft Cinematic Studio Lighting matching deep midnight-plum & warm amber lanterns
+    this.hemiLight = new THREE.HemisphereLight(0xa38bc4, 0x2c1d34, 0.92);
     this.group.add(this.hemiLight);
 
-    this.moonLight = new THREE.DirectionalLight(0xdcccf0, 0.88);
-    this.moonLight.position.set(-9, 18, 12);
+    this.moonLight = new THREE.DirectionalLight(0xffe7d2, 1.15);
+    this.moonLight.position.set(-7, 15, 14);
     this.moonLight.castShadow = shadowsEnabled;
     if (shadowsEnabled) {
       this.moonLight.shadow.mapSize.set(1024, 1024);
@@ -159,10 +166,14 @@ export class WinterWorld {
     }
     this.group.add(this.moonLight);
 
-    // Warm golden light softly following couple & active feature landmarks
-    this.coupleWarmLight = new THREE.PointLight(0xffcb8c, 0.0, 9.5, 1.6);
-    this.coupleWarmLight.position.set(0, 1.8, 20.5);
+    // Warm golden key + rose-peach studio rim light gliding gently with the couple!
+    this.coupleWarmLight = new THREE.PointLight(0xffd7ab, 0.0, 10.5, 1.45);
+    this.coupleWarmLight.position.set(-0.8, 1.75, 22.0);
     this.group.add(this.coupleWarmLight);
+
+    this.coupleRimLight = new THREE.PointLight(0xffaa8c, 0.0, 8.5, 1.4);
+    this.coupleRimLight.position.set(1.1, 1.9, 18.8);
+    this.group.add(this.coupleRimLight);
 
     this.featureLightA = new THREE.PointLight(0xffbd75, 0.0, 11.0, 1.5);
     this.featureLightA.position.set(1.5, 1.6, 19.8);
@@ -324,10 +335,10 @@ export class WinterWorld {
     groundGeo.computeVertexNormals();
 
     const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x3b2f45, // Deep velvety plum-shadowed snow off the path so the bright snowy trail glows like Panel 2!
+      color: 0x22172b, // Blends seamlessly into midnight-plum atmosphere so luminous snow pads & path glow like Panel 1 & 2!
       map: snowTex,
-      roughness: 0.92,
-      metalness: 0.02,
+      roughness: 0.94,
+      metalness: 0.0,
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.receiveShadow = true;
@@ -394,14 +405,29 @@ export class WinterWorld {
     pathMesh.receiveShadow = true;
     this.group.add(pathMesh);
 
-    // Extra soft snow patch right beneath the girlfriend in Chapter 1 (Panel 1 snow cushion!)
+    // Extra soft glowing snow cushion right beneath the girlfriend in Chapter 1 (exact Panel 1 snow pad!)
     const startPad = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.45, 1.85, 0.08, 28),
+      new THREE.CylinderGeometry(1.18, 1.62, 0.09, 32),
       pathMat,
     );
     startPad.position.set(0, -0.005, 20.5);
     startPad.receiveShadow = true;
     this.group.add(startPad);
+
+    const startSnowGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 3.4),
+      new THREE.MeshBasicMaterial({
+        map: this.glowTex,
+        color: 0xf4dcf0,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    startSnowGlow.rotation.x = -Math.PI * 0.5;
+    startSnowGlow.position.set(0, 0.044, 20.5);
+    this.group.add(startSnowGlow);
 
     // Soft circular snow bed in the Secret Rose Garden & Final Clearing
     const gardenPad = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.65, 0.08, 32), pathMat);
@@ -1284,16 +1310,27 @@ export class WinterWorld {
     this.worldBrightness = damp(this.worldBrightness, this.targetBrightness, 1.8, safeDt);
     this.currentWarmth = damp(this.currentWarmth, this.targetWarmth, 1.2, safeDt);
 
-    this.hemiLight.intensity = 0.14 + this.worldBrightness * (0.72 + this.currentWarmth * 0.35);
-    this.hemiLight.color.setHex(0x8872a8).lerp(new THREE.Color(0xcfa0b4), this.currentWarmth * 0.65);
-    this.moonLight.intensity = 0.06 + this.worldBrightness * (0.86 + this.currentWarmth * 0.25);
+    this.hemiLight.intensity = 0.24 + this.worldBrightness * (0.95 + this.currentWarmth * 0.35);
+    this.hemiLight.color.setHex(0xa38bc4).lerp(new THREE.Color(0xdcb0c2), this.currentWarmth * 0.65);
+    this.moonLight.intensity = 0.10 + this.worldBrightness * (1.15 + this.currentWarmth * 0.25);
 
-    // Couple soft rim/fill light glides seamlessly alongside them!
+    const skyMat = this.skyBackdrop.material as THREE.ShaderMaterial;
+    if (skyMat.uniforms?.uWarmth) {
+      skyMat.uniforms.uWarmth.value = this.currentWarmth;
+    }
+
+    // Warm studio key + rose-peach rim backlight follow the couple seamlessly for cinema miniature glow!
     this.coupleWarmLight.position.lerp(
-      new THREE.Vector3(coupleCenter.x, coupleCenter.y + 1.95, coupleCenter.z + 0.6),
+      new THREE.Vector3(coupleCenter.x - 0.85, coupleCenter.y + 1.85, coupleCenter.z + 1.45),
       1 - Math.exp(-5 * safeDt),
     );
-    this.coupleWarmLight.intensity = this.worldBrightness * (1.55 + this.currentWarmth * 0.9);
+    this.coupleWarmLight.intensity = this.worldBrightness * (2.6 + this.currentWarmth * 0.9);
+
+    this.coupleRimLight.position.lerp(
+      new THREE.Vector3(coupleCenter.x + 1.05, coupleCenter.y + 1.75, coupleCenter.z - 1.35),
+      1 - Math.exp(-5 * safeDt),
+    );
+    this.coupleRimLight.intensity = this.worldBrightness * (2.4 + this.currentWarmth * 0.8);
 
     // Assign the 2 pooled feature PointLights to the two closest lit lanterns for genuine warm dynamic shadows/highlights!
     const litLanterns = this.lanterns

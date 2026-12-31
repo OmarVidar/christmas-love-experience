@@ -311,9 +311,9 @@ def build_bouquet_wrap_glb():
     """Exact Panel 4 luxury origami kraft parchment wrap + sculpted satin burgundy bow w/ dovetail tails + 36 baby's-breath pearls!"""
     clear_scene()
 
-    paper_mat = texgen.make_cotton_paper_material("BouquetPaperMat", (0.92, 0.85, 0.77))
-    paper_inner = texgen.make_cotton_paper_material("BouquetPaperInner", (0.86, 0.78, 0.69))
-    ribbon_mat = texgen.make_pbr_mat("BouquetRibbonMat", (0.34, 0.048, 0.115), roughness=0.30, sheen=0.58, coat=0.22)
+    paper_mat = texgen.make_cotton_paper_material("BouquetPaperMat", (0.94, 0.87, 0.79))
+    paper_inner = texgen.make_cotton_paper_material("BouquetPaperInner", (0.87, 0.78, 0.70))
+    ribbon_mat = texgen.make_pbr_mat("BouquetRibbonMat", (0.24, 0.028, 0.072), roughness=0.38, sheen=0.62, coat=0.14)
     pearl_mat = texgen.make_pbr_mat("BabysBreathMat", (0.97, 0.95, 0.91), roughness=0.52)
     leaf_mat = texgen.make_botanical_leaf_material("BouquetLeafMat", (0.14, 0.22, 0.13))
 
@@ -528,10 +528,10 @@ def build_props_world_glb():
     stone_mat = texgen.make_pbr_mat("PropStone", (0.28, 0.25, 0.30), roughness=0.88)
     snow_mat = texgen.make_pbr_mat("PropSnow", (0.95, 0.94, 0.98), roughness=0.72, sheen=0.28)
     glass_mat = texgen.make_pbr_mat("PropLanternGlass", (1.0, 0.80, 0.45), roughness=0.18, emission=(1.0, 0.74, 0.36), emission_strength=3.0)
-    burgundy_enamel = texgen.make_pbr_mat("PropBurgundyMailbox", (0.34, 0.052, 0.112), roughness=0.30, metallic=0.12, coat=0.55)
-    heart_glow_mat = texgen.make_pbr_mat("PropSecretHeart", (0.68, 0.10, 0.22), roughness=0.26, coat=0.45, emission=(0.88, 0.20, 0.34), emission_strength=1.5)
-    paper_mat = texgen.make_cotton_paper_material("PropEnvPaper", (0.93, 0.87, 0.80))
-    wax_mat = texgen.make_pbr_mat("PropWaxSeal", (0.46, 0.052, 0.108), roughness=0.24, coat=0.65)
+    burgundy_enamel = texgen.make_pbr_mat("PropBurgundyMailbox", (0.26, 0.036, 0.082), roughness=0.32, metallic=0.12, coat=0.52)
+    heart_glow_mat = texgen.make_pbr_mat("PropSecretHeart", (0.58, 0.08, 0.18), roughness=0.28, coat=0.45, emission=(0.82, 0.18, 0.30), emission_strength=1.4)
+    paper_mat = texgen.make_cotton_paper_material("PropEnvPaper", (0.94, 0.88, 0.81))
+    wax_mat = texgen.make_pbr_mat("PropWaxSeal", (0.34, 0.035, 0.076), roughness=0.28, coat=0.55)
 
     # ----------------------------------------------------------
     # 1. PROP_LANTERNPOST (Exact Panel 2 rustic winter lantern!)
