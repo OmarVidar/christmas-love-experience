@@ -96,6 +96,7 @@ const expectedStates = [
   'CH9_MAILBOX_OPEN',
   'CH9_ENVELOPE_SEAL',
   'CH10_LETTER_READ',
+  'CH11_FIREWORKS',
   'CH11_FINALE',
 ];
 const appSource = fs.readFileSync(path.join(ROOT, 'src', 'ExperienceApp.ts'), 'utf8');

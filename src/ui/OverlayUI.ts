@@ -33,10 +33,13 @@ export class OverlayUI {
   private letterScroll: HTMLElement;
   private letterPetals: HTMLElement;
   private btnCloseLetter: HTMLButtonElement;
+  private letterSheet: HTMLElement;
 
   private dashes: HTMLElement[] = [];
   private whisperTimer: number | null = null;
   private headlineTimer: number | null = null;
+  private typewriterTimer: number | null = null;
+  private typewriterSkipFn: (() => void) | null = null;
   private onCloseLetterCb?: () => void;
 
   constructor(onToggleAudio: () => boolean) {
@@ -54,6 +57,7 @@ export class OverlayUI {
     this.letterScroll = document.getElementById('letter-scroll')!;
     this.letterPetals = document.getElementById('letter-petals')!;
     this.btnCloseLetter = document.getElementById('btn-close-letter') as HTMLButtonElement;
+    this.letterSheet = this.letterOverlay.querySelector('.letter-sheet') as HTMLElement;
 
     document.title = PERSONALIZATION.pageTitle;
     this.buildProgressDashes(11);
@@ -67,6 +71,14 @@ export class OverlayUI {
     this.btnCloseLetter.addEventListener('click', () => {
       this.closeLetter();
       this.onCloseLetterCb?.();
+    });
+
+    // Tapping the paper while typing finishes the reveal cleanly if the reader wants to read ahead!
+    this.letterSheet.addEventListener('click', (ev) => {
+      if ((ev.target as HTMLElement)?.closest('button')) return;
+      if (this.typewriterSkipFn) {
+        this.typewriterSkipFn();
+      }
     });
   }
 
@@ -247,14 +259,113 @@ export class OverlayUI {
 
   public openLetter(onClose: () => void): void {
     this.onCloseLetterCb = onClose;
+    this.stopLetterTypewriter();
     this.letterScroll.scrollTop = 0;
     this.letterOverlay.setAttribute('aria-hidden', 'false');
     this.letterOverlay.classList.add('is-open');
+    this.startLetterTypewriter();
     window.setTimeout(() => this.letterScroll.focus(), 400);
   }
 
   public closeLetter(): void {
+    this.stopLetterTypewriter();
     this.letterOverlay.classList.remove('is-open');
     this.letterOverlay.setAttribute('aria-hidden', 'true');
+  }
+
+  private stopLetterTypewriter(): void {
+    if (this.typewriterTimer !== null) {
+      window.clearTimeout(this.typewriterTimer);
+      this.typewriterTimer = null;
+    }
+    this.typewriterSkipFn = null;
+  }
+
+  /** Smoothly writes the greeting, paragraphs, closing, and signature letter-by-letter! */
+  private startLetterTypewriter(): void {
+    const cfg = PERSONALIZATION.letter;
+    const greetingEl = document.getElementById('letter-greeting')!;
+    const bodyEl = document.getElementById('letter-body')!;
+    const memEl = document.getElementById('letter-memories')!;
+    const closingEl = document.getElementById('letter-closing')!;
+    const sigEl = document.getElementById('letter-signature')!;
+
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const paraEls = Array.from(bodyEl.querySelectorAll('p'));
+
+    const segments: Array<{ el: HTMLElement; text: string; speedMs: number; pauseAfterMs: number }> = [
+      { el: greetingEl, text: cfg.greeting, speedMs: 42, pauseAfterMs: 360 },
+      ...paraEls.map((el, idx) => ({
+        el,
+        text: cfg.paragraphs[idx] ?? '',
+        speedMs: idx === 0 ? 28 : 22,
+        pauseAfterMs: idx === 0 ? 480 : 340,
+      })),
+      { el: closingEl, text: cfg.closing, speedMs: 42, pauseAfterMs: 240 },
+      { el: sigEl, text: cfg.signature, speedMs: 75, pauseAfterMs: 0 },
+    ];
+
+    const revealAllInstantly = (): void => {
+      this.stopLetterTypewriter();
+      for (const seg of segments) {
+        seg.el.textContent = seg.text;
+        seg.el.classList.remove('is-typing');
+      }
+      memEl.classList.add('is-revealed');
+    };
+
+    if (reducedMotion) {
+      revealAllInstantly();
+      return;
+    }
+
+    for (const seg of segments) {
+      seg.el.textContent = '';
+      seg.el.classList.remove('is-typing');
+    }
+    memEl.classList.remove('is-revealed');
+    this.typewriterSkipFn = revealAllInstantly;
+
+    let segIdx = 0;
+    let charIdx = 0;
+
+    const step = (): void => {
+      if (segIdx >= segments.length) {
+        this.typewriterTimer = null;
+        this.typewriterSkipFn = null;
+        memEl.classList.add('is-revealed');
+        return;
+      }
+
+      const seg = segments[segIdx];
+      seg.el.classList.add('is-typing');
+      charIdx++;
+      seg.el.textContent = seg.text.slice(0, charIdx);
+
+      // Keep the actively written line gently in view on smaller mobile viewports
+      if (charIdx % 14 === 0 && this.letterScroll.scrollHeight > this.letterScroll.clientHeight) {
+        this.letterScroll.scrollTo({
+          top: this.letterScroll.scrollHeight,
+          behavior: 'smooth',
+        });
+      }
+
+      if (charIdx >= seg.text.length) {
+        seg.el.classList.remove('is-typing');
+        segIdx++;
+        charIdx = 0;
+        if (segIdx === segments.length - 2) {
+          memEl.classList.add('is-revealed');
+        }
+        this.typewriterTimer = window.setTimeout(step, seg.pauseAfterMs);
+        return;
+      }
+
+      const ch = seg.text[charIdx - 1];
+      const extraPause = ch === '.' || ch === '!' || ch === '?' ? 160 : ch === ',' || ch === ':' ? 85 : 0;
+      this.typewriterTimer = window.setTimeout(step, seg.speedMs + extraPause);
+    };
+
+    this.typewriterTimer = window.setTimeout(step, 520);
   }
 }

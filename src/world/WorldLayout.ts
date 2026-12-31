@@ -81,7 +81,7 @@ export class WorldLayout {
       pos: new THREE.Vector3(-2.27, 0.0, 0.42),
       colorHex: 0xf6ead8,
       emissiveHex: 0x856f58,
-      interaction: 'hold',
+      interaction: 'tap',
       scale: 1.50,
     },
     {

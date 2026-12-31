@@ -91,7 +91,7 @@ for (let t = 0; t <= 1.0001; t += 0.1) {
 
 // 4. Personalization & 3D Asset Manifest completeness
 assert.equal(PERSONALIZATION.flowerWhispers.length, 4);
-assert.ok(PERSONALIZATION.letter.paragraphs.length >= 3);
+assert.ok(PERSONALIZATION.letter.paragraphs.length >= 2);
 assert.equal(EXTERNAL_3D_ASSETS.length, 6);
 
 console.log('ALL RUNTIME LOGIC & SPATIAL CONTINUITY TESTS PASSED!');

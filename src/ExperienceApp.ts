@@ -12,6 +12,7 @@ import { StoryStateMachine, type StoryState } from './story/StoryStateMachine';
 import { OverlayUI } from './ui/OverlayUI';
 import { EnvelopeCloseup } from './world/EnvelopeCloseup';
 import { EnvironmentEffects } from './world/EnvironmentEffects';
+import { FireworksShow } from './world/FireworksShow';
 import { BouquetChoreography, type BloomingRose } from './world/InteractiveFlowers';
 import { createTwilightStudioEnvironment } from './world/StudioEnvironment';
 import { ViewportEdgeFlowers } from './world/ViewportEdgeFlowers';
@@ -42,6 +43,7 @@ export class ExperienceApp {
   // 3D subsystems
   private world!: WinterWorld;
   private effects!: EnvironmentEffects;
+  private fireworks!: FireworksShow;
   private couple!: CoupleController;
   private bouquet!: BouquetChoreography;
   private edgeFlowers!: ViewportEdgeFlowers;
@@ -73,7 +75,6 @@ export class ExperienceApp {
   private elapsedTime = 0;
   private disposed = false;
   private gardenAllBloomedAt: number | null = null;
-  private ivoryTapCount = 0;
   private pondLookBackTimer = 0;
   private pondContinueShown = false;
   private mailboxAnimPhase: 'idle' | 'opening' | 'reaching' | 'done' = 'idle';
@@ -95,6 +96,8 @@ export class ExperienceApp {
 
     this.audio = new SoundscapeEngine(PERSONALIZATION.optionalMusicUrl);
     this.ui = new OverlayUI(() => this.audio.toggleMute());
+    // Reflect always-on music playback state right from launch
+    this.ui.setAudioVisualState(this.audio.isEnabled);
 
     // Configure ultra-smooth single-pass WebGLRenderer (native MSAA + ACES Filmic, 60-120 FPS & zero Safari bloom speckles!)
     this.renderer = new THREE.WebGLRenderer({
@@ -159,6 +162,9 @@ export class ExperienceApp {
       this.perf.settings.petalPoolSize,
     );
     this.scene.add(this.effects.group);
+
+    this.fireworks = new FireworksShow();
+    this.scene.add(this.fireworks.group);
 
     this.world = new WinterWorld(
       this.layout,
@@ -323,6 +329,7 @@ export class ExperienceApp {
     this.targetPathT = this.layout.T_START;
     this.lastFootprintT = -1;
     this.world.resetWorldForReplay();
+    this.fireworks.reset();
     this.bouquet.reset(this.scene);
     this.envelopeCloseup.hide();
     this.ui.closeLetter();
@@ -611,7 +618,6 @@ export class ExperienceApp {
 
       case 'CH5_GARDEN_BLOOM': {
         this.gardenAllBloomedAt = null;
-        this.ivoryTapCount = 0;
         this.couple.handsConnected = false;
         const gc = this.layout.gardenCenter;
         // Place couple gracefully on the far edge of the snowy rose diamond, facing forward toward the 4 glowing buds & viewer
@@ -881,8 +887,50 @@ export class ExperienceApp {
         this.ui.setCopy('', '', '');
         this.interactions.setTargets([]);
         this.ui.openLetter(() => {
-          this.story.transition('CH11_FINALE');
+          this.story.transition('CH11_FIREWORKS');
         });
+        break;
+      }
+
+      case 'CH11_FIREWORKS': {
+        // Jump the soundtrack right to 0:59 for the epic sky fireworks show spelling "Merry Christmas, Turan"!
+        this.audio.seekMusicTo(59, 0.64);
+        this.world.targetWarmth = 0.92;
+        this.world.snapTreeLit(true);
+        this.world.snapArchBloomed(true);
+        for (const lan of this.world.lanterns) lan.lit = true;
+
+        // Billur & Turan stand close together holding hands looking UP at the winter night sky!
+        const viewCenter = new THREE.Vector3(-0.78, 0, -18.55);
+        this.couple.handsConnected = true;
+        this.couple.setTargetFormation(
+          new THREE.Vector3(viewCenter.x - 0.27, 0, viewCenter.z),
+          new THREE.Vector3(viewCenter.x + 0.27, 0, viewCenter.z),
+          Math.PI,
+          Math.PI,
+          4.2,
+        );
+        this.couple.girlfriend.setPose('holdingIdle');
+        this.couple.boyfriend.setPose(this.story.hasBouquet ? 'carryingIdle' : 'holdingIdle');
+        this.couple.girlfriend.targetHeadPitch = -0.34;
+        this.couple.boyfriend.targetHeadPitch = -0.34;
+        this.couple.girlfriend.targetHeadYaw = 0;
+        this.couple.boyfriend.targetHeadYaw = 0;
+
+        this.fireworks.startShow();
+        this.ui.setCopy('', '', 'Look up at the winter sky…');
+
+        // Low heroic angle looking up past the couple into the starry twilight sky where the fireworks spell "Merry Christmas, Turan"!
+        this.cameraDirector.setShot(
+          {
+            position: new THREE.Vector3(-0.75, 1.55, -13.1),
+            lookAt: new THREE.Vector3(-0.75, 4.45, -24.6),
+            fov: 46,
+            portraitDistanceScale: 1.04,
+          },
+          1.4,
+        );
+        this.interactions.setTargets([...this.edgeFlowers.getInteractables()]);
         break;
       }
 
@@ -895,7 +943,7 @@ export class ExperienceApp {
         this.world.snapArchBloomed(true);
         for (const lan of this.world.lanterns) lan.lit = true;
 
-        // Couple embraces tenderly right in the illuminated final clearing (0.42m spacing + gentle cheek-to-cheek turn, zero clipping!)
+        // Couple embraces tenderly right in the illuminated final clearing beneath the glowing "Merry Christmas, Turan" sky!
         const embraceCenter = new THREE.Vector3(-0.78, 0, -18.55);
         this.couple.handsConnected = false;
         this.couple.setTargetFormation(
@@ -917,6 +965,8 @@ export class ExperienceApp {
         }
         this.couple.girlfriend.targetHeadYaw = 0.22;
         this.couple.boyfriend.targetHeadYaw = 0.22;
+        this.couple.girlfriend.targetHeadPitch = 0;
+        this.couple.boyfriend.targetHeadPitch = 0;
         this.couple.girlfriend.targetHappySmile = 1;
         this.couple.boyfriend.targetHappySmile = 1;
 
@@ -928,11 +978,11 @@ export class ExperienceApp {
 
         this.ui.setCopy(copy.ch11FinalePrimary, '', '');
 
-        // Grand sweeping elevated panorama revealing the ENTIRE connected winter world back toward start!
+        // Grand sweeping elevated panorama revealing the connected winter world + glowing "Merry Christmas, Turan" fireworks sky!
         this.cameraDirector.setShot(
           {
-            position: new THREE.Vector3(1.8, 5.4, -8.2),
-            lookAt: new THREE.Vector3(-0.5, 1.45, -18.5),
+            position: new THREE.Vector3(1.2, 3.6, -9.2),
+            lookAt: new THREE.Vector3(-0.7, 2.65, -21.5),
             fov: 46,
             portraitDistanceScale: 1.12,
           },
@@ -940,6 +990,12 @@ export class ExperienceApp {
         );
 
         this.ui.setActions([
+          {
+            id: 'replay-fireworks',
+            label: 'Replay fireworks',
+            variant: 'ghost',
+            onClick: () => this.story.transition('CH11_FIREWORKS'),
+          },
           {
             id: 'reread-letter',
             label: 'Read letter again',
@@ -1027,20 +1083,10 @@ export class ExperienceApp {
       return;
     }
 
-    // Chapter 5 Interactive Roses
+    // Chapter 5 Interactive Roses — every single bud blooms cleanly on the very first touch!
     if (st === 'CH5_GARDEN_BLOOM' && hit.id.startsWith('rose:')) {
       const rose = hit.object.userData.rose as BloomingRose | undefined;
       if (!rose || rose.bloomed) return;
-      if (rose.interactionType === 'hold') {
-        this.ivoryTapCount += 1;
-        // First brief tap gives an immediate responsive shimmer & gentle cue; holding 0.5s OR a second tap blooms it so mobile users never get stuck!
-        if (this.ivoryTapCount === 1) {
-          rose.nudgePreview(this.effects);
-          this.audio.playLanternChime();
-          this.ui.showWhisper('Hold the ivory rose for a moment to let it unfold…', 2600);
-          return;
-        }
-      }
       this.bloomGardenRose(rose);
       return;
     }
@@ -1130,14 +1176,8 @@ export class ExperienceApp {
     }
   }
 
-  private handleHoldStart(hit: InteractionHit, clientX: number, clientY: number): boolean {
-    if (this.story.state === 'CH5_GARDEN_BLOOM' && hit.id === 'rose:ivory') {
-      const rose = hit.object.userData.rose as BloomingRose | undefined;
-      if (rose && !rose.bloomed) {
-        this.ui.updateHoldRing(true, clientX, clientY, 0.04);
-        return true;
-      }
-    }
+  private handleHoldStart(_hit: InteractionHit, _clientX: number, _clientY: number): boolean {
+    // All 4 Chapter 5 roses now bloom effortlessly on a single tap or swipe (zero double-tap friction!)
     return false;
   }
 
@@ -1435,6 +1475,16 @@ export class ExperienceApp {
         break;
       }
 
+      case 'CH11_FIREWORKS': {
+        if (t > 5.4) {
+          this.ui.setHint('');
+        }
+        if (t > 9.8) {
+          this.story.transition('CH11_FINALE');
+        }
+        break;
+      }
+
       case 'CH11_FINALE': {
         if (t > 2.6 && !this.ch11SecondaryShown) {
           this.ch11SecondaryShown = true;
@@ -1475,6 +1525,10 @@ export class ExperienceApp {
       this.effects,
     );
     this.effects.update(dt, this.elapsedTime, this.perf.settings.reducedMotion);
+    this.fireworks.update(dt, this.elapsedTime, st === 'CH11_FINALE', {
+      onLaunch: () => this.audio.playFireworkLaunch(),
+      onBurst: (isGrand) => this.audio.playFireworkBurst(isGrand),
+    });
     this.edgeFlowers.update(dt, this.elapsedTime, walkingSpeed, this.perf.settings.reducedMotion);
     this.cameraDirector.update(dt, this.elapsedTime, this.perf.settings.reducedMotion);
     this.interactions.update();

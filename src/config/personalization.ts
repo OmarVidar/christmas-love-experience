@@ -153,16 +153,14 @@ export const PERSONALIZATION: PersonalizationConfig = {
   secrets: {
     underBenchSecret: 'Secret found: I still smile every time your name lights up my screen, Turan.',
     benchLookWhisper: '“My favorite place in the world is right here with you.”',
-    finaleStarSecret: 'P.S. Look up whenever you miss me — I’m always thinking of you. — Billur',
+    finaleStarSecret: 'P.S. Look up whenever you miss me, I am always thinking of you. Billur',
   },
 
   letter: {
     greeting: 'My dearest Turan,',
     paragraphs: [
-      'I wanted to give you something that felt a little bit like what you give me every day — a quiet world where everything slows down and feels warm, even in the middle of winter.',
-      'Thank you for being my calm when days get loud, for holding my hand without even thinking about it, and for turning ordinary evenings into the memories I keep closest.',
-      'Every lantern we passed, every rose that opened in the snow, and every little footprint behind us is just a small way of saying how deeply grateful I am to walk through life beside you.',
-      'No matter how many seasons change or how far the path winds ahead, you are still my favorite adventure, my safest home, and the easiest choice my heart has ever made.',
+      'Thank u for always being there fr me and bearing my attitude I thought u would run away but u stayed even when I pushed I really value you and all the good things you do for me',
+      'PS: ok real talk my bad for dropping this gift late lol I was literally locked in full cooking mode trying to debug this whole winter server while running on zero sleep and pure delusion. My ping was 999ms, the elves went afk in voice chat, and I lowkey almost rage quit twice, but ur my duo queue for life so I had to clutch up and ship the patch anyway. W boyfriend, zero aura lost, pls accept this late Christmas drop and do not ban me from the server.',
     ],
     closing: 'Always, yours.',
     signature: 'Billur',
@@ -170,21 +168,21 @@ export const PERSONALIZATION: PersonalizationConfig = {
       {
         date: 'First quiet laugh',
         title: 'The moment it felt effortless',
-        note: 'When hours passed like minutes and I realized I didn’t want the night to end.',
+        note: 'When hours passed like minutes and I realized I did not want the night to end.',
       },
       {
-        date: 'Late-night talks',
+        date: 'Late night talks',
         title: 'Our own little world',
         note: 'Talking about everything and nothing until the world outside went completely still.',
       },
       {
         date: 'This Christmas',
         title: 'Still choosing you',
-        note: 'Grateful for every step we’ve taken together — and all the snowy paths still ahead.',
+        note: 'Grateful for every step we have taken together and all the snowy paths still ahead.',
       },
     ],
     photos: [],
   },
 
-  optionalMusicUrl: null,
+  optionalMusicUrl: './audio/soundtrack.mp3',
 };

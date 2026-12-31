@@ -17,13 +17,43 @@ export class SoundscapeEngine {
 
   constructor(optionalMusicUrl: string | null = null) {
     this.optionalMusicUrl = optionalMusicUrl;
+    if (this.optionalMusicUrl && typeof window !== 'undefined') {
+      this.initMusicElement();
+      // Attempt immediate playback for browsers that allow it, and auto-arm on the very first touch/click/key!
+      void this.musicEl?.play().catch(() => {});
+      const autoStart = (): void => {
+        this.unlock();
+        if (this.musicEl && !this.muted && this.musicEl.paused) {
+          void this.musicEl.play().catch(() => {});
+        }
+      };
+      window.addEventListener('pointerdown', autoStart, { passive: true, capture: true });
+      window.addEventListener('touchstart', autoStart, { passive: true, capture: true });
+      window.addEventListener('click', autoStart, { passive: true, capture: true });
+      window.addEventListener('keydown', autoStart, { passive: true, capture: true });
+    }
+  }
+
+  private initMusicElement(): void {
+    if (this.musicEl || !this.optionalMusicUrl) return;
+    this.musicEl = new Audio(this.optionalMusicUrl);
+    this.musicEl.loop = true;
+    this.musicEl.preload = 'auto';
+    this.musicEl.volume = 0.50;
+    this.musicEl.muted = this.muted;
   }
 
   public get isEnabled(): boolean {
+    if (this.musicEl) return !this.muted;
     return this.unlocked && !this.muted;
   }
 
   public unlock(): void {
+    this.initMusicElement();
+    if (this.musicEl && !this.muted && this.musicEl.paused) {
+      void this.musicEl.play().catch(() => {});
+    }
+
     if (this.unlocked) {
       if (this.ctx?.state === 'suspended') {
         void this.ctx.resume();
@@ -42,15 +72,38 @@ export class SoundscapeEngine {
       this.unlocked = true;
 
       this.startWinterAmbience();
-
-      if (this.optionalMusicUrl) {
-        this.musicEl = new Audio(this.optionalMusicUrl);
-        this.musicEl.loop = true;
-        this.musicEl.volume = 0.28;
-        void this.musicEl.play().catch(() => {});
-      }
     } catch {
       // Gracefully operate silently
+    }
+  }
+
+  /** Jump cleanly to a dramatic timestamp in the soundtrack (e.g. 59s chorus drop for the fireworks!) */
+  public seekMusicTo(seconds: number, targetVolume = 0.64): void {
+    if (!this.optionalMusicUrl) return;
+    this.initMusicElement();
+    const el = this.musicEl;
+    if (!el) return;
+
+    const applySeekAndPlay = (): void => {
+      try {
+        el.currentTime = seconds;
+      } catch {
+        // Ignore if duration is shorter
+      }
+      el.volume = targetVolume;
+      if (!this.muted) {
+        void el.play().catch(() => {});
+      }
+    };
+
+    if (el.readyState >= 1) {
+      applySeekAndPlay();
+    } else {
+      el.addEventListener('loadedmetadata', applySeekAndPlay, { once: true });
+      el.load();
+      if (!this.muted) {
+        void el.play().catch(() => {});
+      }
     }
   }
 
@@ -68,13 +121,21 @@ export class SoundscapeEngine {
     }
     if (this.musicEl) {
       this.musicEl.muted = this.muted;
+      if (!this.muted && this.musicEl.paused) {
+        void this.musicEl.play().catch(() => {});
+      }
     }
     return !this.muted;
   }
 
   public setQuietMode(quiet: boolean): void {
-    if (!this.ctx || !this.ambientGain) return;
-    this.ambientGain.gain.setTargetAtTime(quiet ? 0.032 : 0.068, this.ctx.currentTime, 0.8);
+    if (this.ctx && this.ambientGain) {
+      const base = this.optionalMusicUrl ? 0.014 : 0.068;
+      this.ambientGain.gain.setTargetAtTime(quiet ? base * 0.48 : base, this.ctx.currentTime, 0.8);
+    }
+    if (this.musicEl) {
+      this.musicEl.volume = quiet ? 0.30 : 0.44;
+    }
   }
 
   public haptic(pattern: number | number[] = 12): void {
@@ -91,7 +152,8 @@ export class SoundscapeEngine {
   private startWinterAmbience(): void {
     if (!this.ctx || !this.masterGain) return;
     this.ambientGain = this.ctx.createGain();
-    this.ambientGain.gain.value = 0.065;
+    // If a custom song is provided, keep background wind ultra-subtle and skip synthetic drone chord so the song shines cleanly!
+    this.ambientGain.gain.value = this.optionalMusicUrl ? 0.018 : 0.065;
     this.ambientGain.connect(this.masterGain);
 
     // Filtered soft pink-ish wind noise
@@ -118,16 +180,18 @@ export class SoundscapeEngine {
     noise.connect(filter).connect(windGain).connect(this.ambientGain);
     noise.start();
 
-    // Ultra-soft warm Fmaj7 drone chord (warm celesta/pad feel)
-    const freqs = [174.61, 220.0, 261.63, 329.63];
-    for (const f of freqs) {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = f;
-      g.gain.value = 0.09;
-      osc.connect(g).connect(this.ambientGain);
-      osc.start();
+    if (!this.optionalMusicUrl) {
+      // Ultra-soft warm Fmaj7 drone chord (warm celesta/pad feel) when no custom song is configured
+      const freqs = [174.61, 220.0, 261.63, 329.63];
+      for (const f of freqs) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        g.gain.value = 0.09;
+        osc.connect(g).connect(this.ambientGain);
+        osc.start();
+      }
     }
   }
 
@@ -247,6 +311,56 @@ export class SoundscapeEngine {
     }
     this.playTone(587.33, 1.6, 0.06, 0.06, 'sine');
     this.playTone(880.0, 1.9, 0.055, 0.16, 'sine');
+  }
+
+  public playFireworkLaunch(): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.55);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.032, now + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+    osc.connect(g).connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.66);
+  }
+
+  public playFireworkBurst(isGrand = false): void {
+    this.haptic(isGrand ? [18, 45, 26] : 14);
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    // Cozy warm distant sky pop (soft filtered noise bloom)
+    const dur = isGrand ? 0.85 : 0.55;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.pow(1 - i / len, 2.2);
+      d[i] = (Math.random() * 2 - 1) * env * (isGrand ? 0.55 : 0.36);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(isGrand ? 680 : 520, now);
+    filt.frequency.exponentialRampToValueAtTime(140, now + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(isGrand ? 0.24 : 0.15, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filt).connect(g).connect(this.masterGain);
+    src.start(now);
+
+    // Shimmering sparkle chimes matching the starburst!
+    const notes = isGrand
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98]
+      : [783.99, 1046.5, 1318.5];
+    notes.forEach((f, idx) => {
+      this.playTone(f, isGrand ? 2.4 : 1.3, isGrand ? 0.065 : 0.04, 0.05 + idx * 0.08, 'sine');
+    });
   }
 
   public playFinaleChord(): void {

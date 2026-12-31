@@ -22,8 +22,9 @@ export type StoryState =
   | 'CH8_STAND_AND_WALK'    // "One last thing…" — walk as flowers bloom alongside footsteps to mailbox
   | 'CH9_MAILBOX_OPEN'      // Touch burgundy mailbox -> door opens -> warm light -> envelope retrieved
   | 'CH9_ENVELOPE_SEAL'     // Intimate 3D close-up of wax-sealed envelope -> tap/swipe to break seal
-  | 'CH10_LETTER_READ'      // Warm illuminated stationery letter with handwritten signature
-  | 'CH11_FINALE';          // Grand pullback panorama, embrace, petals, starlight heart, living world
+  | 'CH10_LETTER_READ'      // Warm illuminated stationery letter with letter-by-letter reveal
+  | 'CH11_FIREWORKS'        // 3D sky fireworks show culminating in "Merry Christmas, Turan"
+  | 'CH11_FINALE';          // Grand pullback panorama, embrace, petals, starlight sky, living world
 
 export interface ChapterMeta {
   chapterNumber: number; // 1..11 (for top progress bar)
@@ -50,6 +51,7 @@ export const STATE_META: Record<StoryState, ChapterMeta> = {
   CH9_MAILBOX_OPEN: { chapterNumber: 9, resumable: true },
   CH9_ENVELOPE_SEAL: { chapterNumber: 9, resumable: true },
   CH10_LETTER_READ: { chapterNumber: 10, resumable: true },
+  CH11_FIREWORKS: { chapterNumber: 11, resumable: false },
   CH11_FINALE: { chapterNumber: 11, resumable: true },
 };
 
@@ -210,6 +212,8 @@ export class StoryStateMachine {
         return 'CH5_GARDEN_BLOOM';
       case 'CH6_BOUQUET_TRANSFORM':
         return 'CH6_BOUQUET_OFFER';
+      case 'CH11_FIREWORKS':
+        return 'CH11_FINALE';
       default:
         return state;
     }
