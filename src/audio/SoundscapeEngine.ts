@@ -157,7 +157,7 @@ export class SoundscapeEngine {
     // NEVER cut, seek, or crossfade — let the exact original stream glide straight into 0:59.0!
     if (!active.paused && active.currentTime >= targetSec - 4.5 && active.currentTime <= targetSec + 1.5) {
       this.rampMusicGain(this.musicGain, active, this.muted ? 0.0001 : targetVolume, 0.9);
-      return Math.max(0.65, Math.min(2.4, targetSec - active.currentTime));
+      return Math.max(0.65, Math.min(4.5, targetSec - active.currentTime));
     }
 
     const startFromSec = Math.max(0, targetSec - fadeDurationSec);

@@ -160,7 +160,7 @@ export const PERSONALIZATION: PersonalizationConfig = {
     greeting: 'My dearest Turan,',
     paragraphs: [
       'Thank u for always being there fr me and bearing my attitude I thought u would run away but u stayed even when I pushed I really value you and all the good things you do for me',
-      'PS: ok real talk my bad for dropping this gift late lol I was literally locked in full cooking mode trying to debug this whole winter server while running on zero sleep and pure delusion. My ping was 999ms, the elves went afk in voice chat, and I lowkey almost rage quit twice, but ur my duo queue for life so I had to clutch up and ship the patch anyway. W boyfriend, zero aura lost, pls accept this late Christmas drop and do not ban me from the server.',
+      'PS: mb for the late gift lol my ping was 999ms and the elves went afk in voice chat, still had to clutch up and ship the patch for my duo queue. W boyfriend pls do not ban me from the server.',
     ],
     closing: 'Always, yours.',
     signature: 'Billur',

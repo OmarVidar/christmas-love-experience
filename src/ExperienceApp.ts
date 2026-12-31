@@ -527,7 +527,7 @@ export class ExperienceApp {
       case 'CH2_WALK_TO_TREE': {
         this.segmentMinT = this.layout.T_START;
         this.segmentMaxT = this.layout.T_TREE;
-        this.segmentDeadlineSongT = 6.2;
+        this.segmentDeadlineSongT = 7.6;
         this.couple.handsConnected = true;
         this.world.guideVisible = true;
         this.interactions.walkModeActive = true;
@@ -578,7 +578,7 @@ export class ExperienceApp {
       case 'CH3_WALK_TO_ARCH': {
         this.segmentMinT = this.layout.T_TREE;
         this.segmentMaxT = this.layout.T_ARCH_BEFORE;
-        this.segmentDeadlineSongT = 13.2;
+        this.segmentDeadlineSongT = 16.0;
         this.couple.handsConnected = true;
         this.world.guideVisible = true;
         this.interactions.walkModeActive = true;
@@ -760,7 +760,7 @@ export class ExperienceApp {
 
         this.segmentMinT = this.layout.T_GARDEN;
         this.segmentMaxT = this.layout.T_POND;
-        this.segmentDeadlineSongT = 32.8;
+        this.segmentDeadlineSongT = 38.4;
         this.world.guideVisible = true;
         this.interactions.walkModeActive = true;
 
@@ -837,7 +837,7 @@ export class ExperienceApp {
       case 'CH8_STAND_AND_WALK': {
         this.segmentMinT = this.layout.T_POND;
         this.segmentMaxT = this.layout.T_MAILBOX;
-        this.segmentDeadlineSongT = 39.8;
+        this.segmentDeadlineSongT = 46.6;
         this.couple.girlfriend.targetHappySmile = 0;
         this.couple.handsConnected = true;
         this.world.guideVisible = true;
@@ -1376,14 +1376,14 @@ export class ExperienceApp {
 
       case 'CH3_TREE_ORNAMENT': {
         // Website-led: if user doesn't tap the glowing ornament in time, gently wake it on beat!
-        if (t > 1.45 || (songT !== null && songT >= 7.6)) {
+        if (t > 1.65 || (songT !== null && songT >= 9.2)) {
           this.story.transition('CH3_TREE_REVEAL');
         }
         break;
       }
 
       case 'CH3_TREE_REVEAL': {
-        if (t > 2.25 || (songT !== null && songT >= 9.6)) {
+        if (t > 2.35 || (songT !== null && songT >= 11.4)) {
           this.story.transition('CH3_WALK_TO_ARCH');
         }
         break;
@@ -1391,7 +1391,7 @@ export class ExperienceApp {
 
       case 'CH4_ARCH_BUD': {
         // Website-led: if user is late tapping the sleeping rosebud, gently bloom the arch on schedule!
-        if (t > 1.45 || (songT !== null && songT >= 14.5)) {
+        if (t > 1.65 || (songT !== null && songT >= 17.6)) {
           this.story.transition('CH4_ARCH_BLOOM_ENTER');
         }
         break;
@@ -1400,7 +1400,7 @@ export class ExperienceApp {
       case 'CH4_ARCH_BLOOM_ENTER': {
         // After arch blooms (~0.85s), glide smoothly right through the blooming archway into the secret rose garden!
         if (t > 0.85) {
-          const walkProgress = easeOutCubic(clamp((t - 0.85) / 2.45, 0, 1));
+          const walkProgress = easeOutCubic(clamp((t - 0.85) / 2.65, 0, 1));
           this.currentPathT = this.layout.T_ARCH_BEFORE + (this.layout.T_GARDEN - this.layout.T_ARCH_BEFORE) * walkProgress;
           this.targetPathT = this.currentPathT;
           this.world.updateProgressAlongPath(this.currentPathT, this.effects);
@@ -1408,10 +1408,10 @@ export class ExperienceApp {
           this.couple.setTransform(cp.girlfriendPos, cp.boyfriendPos, cp.yaw, cp.yaw, false, dt);
           this.couple.girlfriend.setPose('walking');
           this.couple.boyfriend.setPose('walking');
-          this.couple.girlfriend.setWalkSpeed(0.92);
-          this.couple.boyfriend.setWalkSpeed(0.92);
+          this.couple.girlfriend.setWalkSpeed(0.90);
+          this.couple.boyfriend.setWalkSpeed(0.90);
           this.maybeStampFootprints(cp.girlfriendPos, cp.boyfriendPos, cp.yaw);
-          walkingSpeed = 0.92;
+          walkingSpeed = 0.90;
 
           // Cinematic camera sweeps right under the glowing blooming flower arch behind the couple!
           const camBehind = cp.center.clone().addScaledVector(cp.forward, -2.95).add(new THREE.Vector3(0.1, 1.38, 0));
@@ -1425,7 +1425,7 @@ export class ExperienceApp {
             2.6,
           );
         }
-        if (t > 3.45 || (songT !== null && songT >= 17.8)) {
+        if (t > 3.65 || (songT !== null && songT >= 21.2)) {
           this.story.transition('CH5_GARDEN_BLOOM');
         }
         break;
@@ -1437,10 +1437,10 @@ export class ExperienceApp {
         const nextUnbloomed = this.world.gardenRoses.find((r) => !r.bloomed);
         if (nextUnbloomed) {
           const remainingCount = this.world.gardenRoses.filter((r) => !r.bloomed).length;
-          const autoDeadline = songT !== null ? 22.8 - (remainingCount - 1) * 1.15 : Infinity;
+          const autoDeadline = songT !== null ? 26.8 - (remainingCount - 1) * 1.25 : Infinity;
           if (this.elapsedTime >= this.nextGardenAutoBloomAt || (songT !== null && songT >= autoDeadline)) {
             this.bloomGardenRose(nextUnbloomed);
-            this.nextGardenAutoBloomAt = this.elapsedTime + 1.25;
+            this.nextGardenAutoBloomAt = this.elapsedTime + 1.35;
           }
         }
         // Brief appreciative pause after final flower blooms, then launch signature bouquet sequence!
@@ -1487,7 +1487,7 @@ export class ExperienceApp {
         (this.bouquetWaitTapLight.material as THREE.SpriteMaterial).opacity = 0.25 + pulse * 0.45;
 
         // Website-led grace: Turan gently accepts the bouquet automatically if user is savoring the shot!
-        if (t > 2.4 || (songT !== null && songT >= 29.4)) {
+        if (t > 2.6 || (songT !== null && songT >= 34.2)) {
           this.story.transition('CH7_WALK_TO_POND');
         }
         break;
@@ -1559,15 +1559,15 @@ export class ExperienceApp {
             },
           ]);
         }
-        if (t > 4.4 || (songT !== null && songT >= 36.8)) {
+        if (t > 4.8 || (songT !== null && songT >= 43.2)) {
           this.story.transition('CH8_STAND_AND_WALK');
         }
         break;
       }
 
       case 'CH9_MAILBOX_OPEN': {
-        // Website-led grace: automatically open the mailbox if user hasn't tapped within 1.1s!
-        if (this.mailboxAnimPhase === 'idle' && (t > 1.1 || (songT !== null && songT >= 40.6))) {
+        // Website-led grace: automatically open the mailbox if user hasn't tapped within 1.0s!
+        if (this.mailboxAnimPhase === 'idle' && (t > 1.0 || (songT !== null && songT >= 47.4))) {
           this.mailboxAnimPhase = 'opening';
           this.mailboxPhaseTimer = 0;
           this.audio.playMailboxAndPaper();
@@ -1576,19 +1576,19 @@ export class ExperienceApp {
         }
         if (this.mailboxAnimPhase === 'opening') {
           this.mailboxPhaseTimer += dt;
-          if (this.mailboxPhaseTimer > 0.55) {
+          if (this.mailboxPhaseTimer > 0.50) {
             this.mailboxAnimPhase = 'reaching';
             this.mailboxPhaseTimer = 0;
             this.couple.girlfriend.setPose('reachingMailbox');
           }
         } else if (this.mailboxAnimPhase === 'reaching') {
           this.mailboxPhaseTimer += dt;
-          if (this.mailboxPhaseTimer > 0.45) {
+          if (this.mailboxPhaseTimer > 0.42) {
             this.world.setMailboxEnvelopeTaken(true);
             this.couple.girlfriend.setPose('offeringBouquet');
             this.couple.girlfriend.triggerDelight(1.2);
           }
-          if (this.mailboxPhaseTimer > 0.95) {
+          if (this.mailboxPhaseTimer > 0.88) {
             this.mailboxAnimPhase = 'done';
             this.story.transition('CH9_ENVELOPE_SEAL');
           }
@@ -1599,7 +1599,7 @@ export class ExperienceApp {
       case 'CH9_ENVELOPE_SEAL': {
         this.envelopeCloseup.update(dt, this.elapsedTime, this.pointerX, this.pointerY);
         // Website-led grace: gently break the wax heart seal automatically if user pauses!
-        if (t > 1.35 || (songT !== null && songT >= 42.6)) {
+        if (t > 1.25 || (songT !== null && songT >= 49.3)) {
           if (this.envelopeCloseup.triggerBreakSeal()) {
             this.audio.playMailboxAndPaper();
             this.ui.setHint('');
