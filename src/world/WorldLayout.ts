@@ -110,7 +110,7 @@ export class WorldLayout {
     { id: 'lan_tree', pos: new THREE.Vector3(1.25, 0.0, 12.1), yaw: Math.PI + 0.2, triggerT: 0.16 },
     { id: 'lan_arch', pos: new THREE.Vector3(-1.35, 0.0, 7.6), yaw: Math.PI - 0.25, triggerT: 0.30 },
     { id: 'lan_garden', pos: new THREE.Vector3(-3.85, 0.0, 0.25), yaw: Math.PI, triggerT: 0.43 },
-    { id: 'lan_pond', pos: new THREE.Vector3(1.85, 0.0, -7.45), yaw: 0.4, triggerT: 0.68 },
+    { id: 'lan_pond', pos: new THREE.Vector3(-0.18, 0.0, -9.95), yaw: -0.45, triggerT: 0.68 },
     { id: 'lan_final_path', pos: new THREE.Vector3(1.85, 0.0, -14.3), yaw: 0.2, triggerT: 0.85 },
     { id: 'lan_mailbox', pos: new THREE.Vector3(-2.45, 0.0, -18.55), yaw: Math.PI + 0.55, triggerT: 0.93 },
   ];

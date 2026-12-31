@@ -197,11 +197,11 @@ def make_anime_face_material(name: str, is_girlfriend: bool = True):
     ma = (1.0 - _smoothstep(0.0020, 0.0072, np.abs(v - smile_v))) * mmask * (1.0 - mx * mx * 0.55) * 0.85
     rgb = _blend(rgb, mouth_col, ma)
 
+    # Rich warm espresso eyes & clean matte porcelain finish (sheen=0 prevents milky Safari/WebGL eye washout!)
     rgba = np.concatenate([rgb, np.ones((H, W, 1), dtype=np.float32)], axis=-1)
     base_img = _pack_rgba_image(f"{name}_BaseColor", rgba, "sRGB")
 
-    # Warm silky matte porcelain finish (no harsh rectangular light washout!)
-    mat = make_pbr_mat(name, skin, roughness=0.62, sheen=0.18)
+    mat = make_pbr_mat(name, skin, roughness=0.72, sheen=0.0)
     return _connect_textures(mat, base_img=base_img)
 
 

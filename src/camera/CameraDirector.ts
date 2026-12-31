@@ -33,6 +33,10 @@ export class CameraDirector {
 
   private isPortrait = true;
   private portraitScale = 1.18;
+  private readonly _adjPos = new THREE.Vector3();
+  private readonly _forward = new THREE.Vector3();
+  private readonly _right = new THREE.Vector3();
+  private readonly _upY = new THREE.Vector3(0, 1, 0);
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(42, aspect, 0.08, 120);
@@ -74,14 +78,16 @@ export class CameraDirector {
     }
   }
 
-  private computeAdjustedTargetPos(): THREE.Vector3 {
+  private computeAdjustedTargetPos(out = this._adjPos): THREE.Vector3 {
     if (!this.isPortrait) {
-      return this.targetPos.clone();
+      return out.copy(this.targetPos);
     }
     // Pull back slightly along the look vector on narrow portrait mobile screens so
     // subjects never clip horizontally and generous top/bottom negative space matches the reference!
-    const offset = this.targetPos.clone().sub(this.targetLook).multiplyScalar(this.portraitScale);
-    return this.targetLook.clone().add(offset);
+    return out
+      .subVectors(this.targetPos, this.targetLook)
+      .multiplyScalar(this.portraitScale)
+      .add(this.targetLook);
   }
 
   private computeAdjustedFov(): number {
@@ -90,7 +96,7 @@ export class CameraDirector {
 
   public update(dt: number, time: number, reducedMotion: boolean): void {
     const safeDt = Math.min(dt, 0.06);
-    const adjPos = this.computeAdjustedTargetPos();
+    const adjPos = this.computeAdjustedTargetPos(this._adjPos);
     const adjFov = this.computeAdjustedFov();
 
     const rate = reducedMotion ? this.smoothing * 2.2 : this.smoothing;
@@ -108,20 +114,19 @@ export class CameraDirector {
       this.camera.updateProjectionMatrix();
     }
 
-    // Subtle breathing handheld micro-drift + responsive pointer parallax
+    // Subtle breathing handheld micro-drift + responsive pointer parallax (zero per-frame allocations!)
     this.parallaxX = damp(this.parallaxX, this.targetParallaxX, 3.2, safeDt);
     this.parallaxY = damp(this.parallaxY, this.targetParallaxY, 3.2, safeDt);
 
-    const driftX = reducedMotion ? 0 : Math.sin(time * 0.42) * 0.035;
-    const driftY = reducedMotion ? 0 : Math.cos(time * 0.36) * 0.022;
+    const driftX = reducedMotion ? 0 : Math.sin(time * 0.42) * 0.032;
+    const driftY = reducedMotion ? 0 : Math.cos(time * 0.36) * 0.020;
 
-    // Compute camera right vector so parallax works regardless of yaw angle
-    const forward = this.currentLook.clone().sub(this.currentPos).normalize();
-    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    this._forward.subVectors(this.currentLook, this.currentPos).normalize();
+    this._right.crossVectors(this._forward, this._upY).normalize();
 
     this.camera.position
       .copy(this.currentPos)
-      .addScaledVector(right, this.parallaxX * this.parallaxStrength + driftX);
+      .addScaledVector(this._right, this.parallaxX * this.parallaxStrength + driftX);
     this.camera.position.y += -this.parallaxY * (this.parallaxStrength * 0.55) + driftY;
 
     this.camera.lookAt(this.currentLook);

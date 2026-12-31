@@ -67,6 +67,7 @@ export class PerformanceManager {
 
   private buildSettings(tier: QualityTier, reducedMotion: boolean): PerformanceSettings {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     if (tier === 'low') {
       return {
         tier,
@@ -81,21 +82,21 @@ export class PerformanceManager {
     if (tier === 'medium') {
       return {
         tier,
-        maxPixelRatio: Math.min(dpr, 1.75),
+        maxPixelRatio: Math.min(dpr, 1.5),
         shadowsEnabled: true,
-        shadowMapSize: 1024,
-        snowCount: reducedMotion ? 70 : 165,
-        petalPoolSize: 48,
+        shadowMapSize: 512,
+        snowCount: reducedMotion ? 70 : 150,
+        petalPoolSize: 44,
         reducedMotion,
       };
     }
     return {
       tier,
-      maxPixelRatio: Math.min(dpr, 2.0),
+      maxPixelRatio: Math.min(dpr, isMobile ? 1.75 : 2.0),
       shadowsEnabled: true,
-      shadowMapSize: 1024,
-      snowCount: reducedMotion ? 90 : 220,
-      petalPoolSize: 72,
+      shadowMapSize: isMobile ? 512 : 1024,
+      snowCount: reducedMotion ? 90 : isMobile ? 165 : 210,
+      petalPoolSize: isMobile ? 48 : 68,
       reducedMotion,
     };
   }
@@ -104,16 +105,16 @@ export class PerformanceManager {
     return this.isHidden;
   }
 
-  /** Adaptively steps down quality if sustained FPS dips below 28fps on mobile */
+  /** Adaptively steps down quality if sustained FPS dips below 36fps so motion stays silky-smooth */
   public sampleFrame(dt: number): void {
     if (this.isHidden || dt <= 0 || dt > 0.25) return;
     this.fpsSamples.push(1 / dt);
-    if (this.fpsSamples.length < 90) return;
+    if (this.fpsSamples.length < 75) return;
 
     const avg = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
     this.fpsSamples.length = 0;
 
-    if (avg < 26 && this.settings.tier !== 'low') {
+    if (avg < 36 && this.settings.tier !== 'low') {
       const nextTier: QualityTier = this.settings.tier === 'high' ? 'medium' : 'low';
       this.settings = this.buildSettings(nextTier, this.settings.reducedMotion);
       this.onTierChange?.(this.settings);

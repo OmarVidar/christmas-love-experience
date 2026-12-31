@@ -215,8 +215,8 @@ def create_eyelids_and_smile(prefix, head_z, rx, ry, rz, skin_mat, lash_mat, is_
     for side, sname in ((-1.0, "R"), (1.0, "L")):
         angle = side * (eye_dx / 0.5) * (math.pi * 0.62)
         ez = head_z + ((eye_vy - 0.5) / 0.5) * (rz * 1.08)
-        ex = math.sin(angle) * (rx * 1.005)
-        ey = -math.cos(angle) * (ry * 1.018)
+        ex = math.sin(angle) * (rx * 1.004)
+        ey = -math.cos(angle) * (ry * 1.010)
 
         mesh = bpy.data.meshes.new(f"{prefix}_Eyelid_{sname}")
         obj = bpy.data.objects.new(f"{prefix}_Eyelid_{sname}", mesh)
@@ -224,12 +224,13 @@ def create_eyelids_and_smile(prefix, head_z, rx, ry, rz, skin_mat, lash_mat, is_
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=10, radius=1.0)
         for v in bm.verts:
-            v.co = Vector((v.co.x * 0.036, v.co.y * 0.012, v.co.z * 0.042))
+            # Thin contour-hugging skin lid (never protrudes like a white orb and never covers SmileCrescents!)
+            v.co = Vector((v.co.x * 0.032, v.co.y * 0.0042, v.co.z * 0.037))
         bm.to_mesh(mesh)
         bm.free()
         set_smooth(mesh)
         obj.data.materials.append(skin_mat)
-        obj.location = (ex, ey - 0.004, ez + 0.003)
+        obj.location = (ex, ey - 0.0018, ez + 0.002)
         obj.rotation_euler = (0.0, 0.0, angle * 0.72)
         created[f"Eyelid_{sname}"] = obj
 
@@ -246,13 +247,14 @@ def create_eyelids_and_smile(prefix, head_z, rx, ry, rz, skin_mat, lash_mat, is_
         for i in range(segs + 1):
             t = (i / segs) * 2.0 - 1.0
             a = angle + t * 0.19
-            cz = (1.0 - t * t) * 0.018 - 0.004
-            cx = math.sin(a) * (rx * 1.030)
-            cy = -math.cos(a) * (ry * 1.038)
+            cz = (1.0 - t * t) * 0.017 - 0.004
+            # Sit cleanly IN FRONT of the skin eyelid so joyful '^ ^' arcs always read crisp and sweet!
+            cx = math.sin(a) * (rx * 1.046)
+            cy = -math.cos(a) * (ry * 1.056)
             center = Vector((cx, cy, cz))
             normal = Vector((math.sin(a), -math.cos(a), 0.0)).normalized()
             up = Vector((0.0, 0.0, 1.0))
-            rad = 0.0062 * (1.0 - 0.35 * t * t)
+            rad = 0.0074 * (1.0 - 0.30 * t * t)
             rings.append([bm.verts.new(center + normal * (math.cos(j * math.tau / 6.0) * rad * 0.55) + up * (math.sin(j * math.tau / 6.0) * rad)) for j in range(6)])
         for i in range(segs):
             for j in range(6):
@@ -997,7 +999,8 @@ def build_character(is_girlfriend=True):
         boot_mat = texgen.make_pbr_mat("GF_Boots", (0.14, 0.085, 0.072), roughness=0.66, sheen=0.22)
         sole_mat = texgen.make_pbr_mat("GF_Sole", (0.052, 0.034, 0.032), roughness=0.72)
         btn_mat = texgen.make_pbr_mat("GF_Buttons", (0.16, 0.10, 0.085), roughness=0.38, coat=0.20)
-        skin_mat = texgen.make_pbr_mat("GF_Skin", (0.995, 0.855, 0.775), roughness=0.62)
+        # Convert sRGB (0.995, 0.855, 0.775) to exact linear RGB so hands & eyelids match GF_FaceMat_BaseColor seamlessly!
+        skin_mat = texgen.make_pbr_mat("GF_Skin", (0.989, 0.701, 0.565), roughness=0.72)
     else:
         spec = {
             "is_girlfriend": False,
@@ -1011,7 +1014,8 @@ def build_character(is_girlfriend=True):
         boot_mat = texgen.make_pbr_mat("BF_Boots", (0.078, 0.068, 0.078), roughness=0.60, sheen=0.14)
         sole_mat = texgen.make_pbr_mat("BF_Sole", (0.04, 0.035, 0.042), roughness=0.72)
         btn_mat = texgen.make_pbr_mat("BF_Buttons", (0.06, 0.055, 0.068), roughness=0.38, coat=0.2)
-        skin_mat = texgen.make_pbr_mat("BF_Skin", (0.975, 0.825, 0.745), roughness=0.62)
+        # Convert sRGB (0.975, 0.825, 0.745) to exact linear RGB so hands & eyelids match BF_FaceMat_BaseColor seamlessly!
+        skin_mat = texgen.make_pbr_mat("BF_Skin", (0.944, 0.644, 0.515), roughness=0.72)
 
     snow_mat = texgen.make_pbr_mat("SnowFleck", (0.96, 0.95, 0.98), roughness=0.72, sheen=0.25)
     lash_mat = texgen.make_pbr_mat("LashDark", (0.042, 0.025, 0.032), roughness=0.48)

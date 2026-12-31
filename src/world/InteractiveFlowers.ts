@@ -169,19 +169,19 @@ export class BloomingRose {
       this.blossomHead = head;
     }
 
-    // Soft glowing center aura emerging from the heart of the flower
+    // Refined warm inner petal glow (compact & clean so sculpted petals shine without muddy glare halos!)
     this.coreGlowSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: BloomingRose.getGlowTexture(),
         color: palette.glowLightColor,
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.08,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
     );
-    this.coreGlowSprite.position.set(0, 0.11, 0);
-    this.coreGlowSprite.scale.set(0.34, 0.34, 1);
+    this.coreGlowSprite.position.set(0, 0.095, 0);
+    this.coreGlowSprite.scale.set(0.20, 0.20, 1);
     this.blossomHead.add(this.coreGlowSprite);
 
     // Subtle luminous snow halo ring at the base of interactive buds (only illuminates during Chapter 5!)
@@ -329,13 +329,13 @@ export class BloomingRose {
       this.leaves[i].scale.setScalar(ls);
     }
 
-    // Warm inner center glow emerges softly as petals part
+    // Subtle warm inner center glow emerges softly as petals part
     if (this.petalMaterial) {
-      this.petalMaterial.emissiveIntensity = 0.08 + clamp(clamped, 0, 1) * 0.34;
+      this.petalMaterial.emissiveIntensity = 0.08 + clamp(clamped, 0, 1) * 0.28;
     }
     const glowMat = this.coreGlowSprite.material as THREE.SpriteMaterial;
-    glowMat.opacity = 0.12 + clamp(clamped, 0, 1) * 0.62;
-    const gs = 0.24 + clamp(clamped, 0, 1) * 0.36;
+    glowMat.opacity = 0.06 + clamp(clamped, 0, 1) * 0.24;
+    const gs = 0.16 + clamp(clamped, 0, 1) * 0.16;
     this.coreGlowSprite.scale.set(gs, gs, 1);
   }
 
@@ -363,13 +363,13 @@ export class BloomingRose {
       if (invitePulse && !this.bloomed) {
         this.glowPulse = 0.5 + 0.5 * Math.sin(time * 3.1 + this.swayPhase);
         const gm = this.coreGlowSprite.material as THREE.SpriteMaterial;
-        gm.opacity = 0.36 + this.glowPulse * 0.44;
-        const sc = 0.38 + this.glowPulse * 0.22;
+        gm.opacity = 0.18 + this.glowPulse * 0.24;
+        const sc = 0.22 + this.glowPulse * 0.10;
         this.coreGlowSprite.scale.set(sc, sc, 1);
 
         this.inviteRingMesh.visible = true;
-        this.inviteRingMat.opacity = 0.34 + this.glowPulse * 0.42;
-        const rs = 0.92 + this.glowPulse * 0.20;
+        this.inviteRingMat.opacity = 0.30 + this.glowPulse * 0.36;
+        const rs = 0.90 + this.glowPulse * 0.18;
         this.inviteRingMesh.scale.set(rs, rs, 1);
       } else {
         this.inviteRingMat.opacity = damp(this.inviteRingMat.opacity, 0, 5.0, safeDt);
@@ -597,12 +597,31 @@ export class BouquetChoreography {
     this.bouquetGroup.visible = true;
   }
 
-  public attachToBoyfriend(socket: THREE.Object3D): void {
+  public attachToBoyfriend(socket: THREE.Object3D, sitting = false): void {
     this.carriedBy = 'boyfriend';
     socket.add(this.bouquetGroup);
-    this.bouquetGroup.position.set(-0.04, 0.02, 0.05);
-    this.bouquetGroup.rotation.set(0.42, 0.4, 0.25);
-    this.bouquetGroup.scale.setScalar(0.74);
+    if (sitting) {
+      // Rest upright & clearly visible cradled gently on Turan's right lap while sitting on the bench!
+      this.bouquetGroup.position.set(-0.02, -0.06, 0.08);
+      this.bouquetGroup.rotation.set(0.22, -0.25, 0.16);
+      this.bouquetGroup.scale.setScalar(0.72);
+    } else {
+      // Cradled upright & naturally against Turan's right chest/arm with burgundy bow facing forward!
+      this.bouquetGroup.position.set(0.0, 0.0, 0.0);
+      this.bouquetGroup.rotation.set(0.18, -0.35, 0.22);
+      this.bouquetGroup.scale.setScalar(0.74);
+    }
+    this.bouquetGroup.visible = true;
+  }
+
+  public placeInSnow(scene: THREE.Scene, worldPos: THREE.Vector3, yaw = 0): void {
+    this.carriedBy = 'none';
+    if (this.bouquetGroup.parent !== scene) {
+      scene.add(this.bouquetGroup);
+    }
+    this.bouquetGroup.position.copy(worldPos);
+    this.bouquetGroup.rotation.set(0.92, yaw, 0.18);
+    this.bouquetGroup.scale.setScalar(0.78);
     this.bouquetGroup.visible = true;
   }
 

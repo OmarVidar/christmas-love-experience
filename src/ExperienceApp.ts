@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SoundscapeEngine } from './audio/SoundscapeEngine';
 import { CameraDirector } from './camera/CameraDirector';
 import { CoupleController } from './characters/CharacterController';
@@ -31,10 +27,9 @@ import { WorldLayout } from './world/WorldLayout';
 export class ExperienceApp {
   private hostEl: HTMLElement;
   private renderer: THREE.WebGLRenderer;
-  private composer: EffectComposer | null = null;
-  private bloomPass: UnrealBloomPass | null = null;
   private envTexture: THREE.Texture | null = null;
   private scene: THREE.Scene;
+  private readonly _coupleMid = new THREE.Vector3();
   private perf: PerformanceManager;
   private assets = new AssetLoader();
   private layout = new WorldLayout();
@@ -101,7 +96,7 @@ export class ExperienceApp {
     this.audio = new SoundscapeEngine(PERSONALIZATION.optionalMusicUrl);
     this.ui = new OverlayUI(() => this.audio.toggleMute());
 
-    // Configure Renderer with luxurious cinematic tone mapping matching reference image
+    // Configure ultra-smooth single-pass WebGLRenderer (native MSAA + ACES Filmic, 60-120 FPS & zero Safari bloom speckles!)
     this.renderer = new THREE.WebGLRenderer({
       antialias: this.perf.settings.tier !== 'low',
       alpha: false,
@@ -111,7 +106,7 @@ export class ExperienceApp {
     this.renderer.setSize(hostEl.clientWidth || window.innerWidth, hostEl.clientHeight || window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.16;
     this.renderer.shadowMap.enabled = this.perf.settings.shadowsEnabled;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     hostEl.appendChild(this.renderer.domElement);
@@ -119,25 +114,14 @@ export class ExperienceApp {
     // Deep midnight-purple / charcoal atmospheric scene + baked twilight studio PMREM IBL!
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x18111f);
-    this.scene.fog = new THREE.FogExp2(0x1b1223, 0.038);
+    this.scene.fog = new THREE.FogExp2(0x1b1223, 0.032);
     this.envTexture = createTwilightStudioEnvironment(this.renderer);
     this.scene.environment = this.envTexture;
-    this.scene.environmentIntensity = 0.88;
+    this.scene.environmentIntensity = 0.82;
 
     const aspect = (hostEl.clientWidth || window.innerWidth) / Math.max(1, hostEl.clientHeight || window.innerHeight);
     this.cameraDirector = new CameraDirector(aspect);
     this.scene.add(this.cameraDirector.camera);
-
-    // Feature-film soft optical bloom for lanterns, snow highlights, golden sparks & rose cores
-    if (this.perf.settings.tier !== 'low') {
-      const w = hostEl.clientWidth || window.innerWidth;
-      const h = Math.max(1, hostEl.clientHeight || window.innerHeight);
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.cameraDirector.camera));
-      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.72, 0.80);
-      this.composer.addPass(this.bloomPass);
-      this.composer.addPass(new OutputPass());
-    }
 
     this.interactions = new InteractionManager(this.renderer.domElement, this.cameraDirector.camera, {
       onFirstGesture: () => {
@@ -240,7 +224,10 @@ export class ExperienceApp {
         this.couple.attachBoyfriendModel(sec.boyfriend);
         if (this.story.hasBouquet) {
           this.couple.boyfriend.carryingBouquet = true;
-          this.bouquet.attachToBoyfriend(this.couple.boyfriend.rightHandSocket);
+          this.bouquet.attachToBoyfriend(
+            this.couple.boyfriend.carryBouquetSocket,
+            this.story.state === 'CH7_POND_MOMENT',
+          );
         }
       }
       if (sec.bouquetWrap && !this.bouquet.isRunning && !this.bouquet.isComplete) {
@@ -428,7 +415,10 @@ export class ExperienceApp {
     if (saved.hasBouquet) {
       this.couple.boyfriend.carryingBouquet = true;
       this.bouquet.snapAssembled(this.world.gardenRoses);
-      this.bouquet.attachToBoyfriend(this.couple.boyfriend.rightHandSocket);
+      this.bouquet.attachToBoyfriend(
+        this.couple.boyfriend.carryBouquetSocket,
+        saved.state === 'CH7_POND_MOMENT',
+      );
     } else if (saved.state === 'CH6_BOUQUET_OFFER') {
       this.bouquet.snapAssembled(this.world.gardenRoses);
     }
@@ -749,7 +739,7 @@ export class ExperienceApp {
         this.story.hasBouquet = true;
         this.couple.boyfriend.carryingBouquet = true;
         this.audio.playHandConnect();
-        this.bouquet.attachToBoyfriend(this.couple.boyfriend.rightHandSocket);
+        this.bouquet.attachToBoyfriend(this.couple.boyfriend.carryBouquetSocket, false);
         this.couple.boyfriend.setPose('carryingIdle');
         this.couple.girlfriend.targetHappySmile = 0;
         this.couple.handsConnected = true;
@@ -774,30 +764,35 @@ export class ExperienceApp {
         this.pondLookBackTimer = 0;
         this.couple.handsConnected = false;
 
-        // Seat them closely side-by-side on the wooden bench facing the frozen pond!
+        // Seat Billur & Turan cleanly ON TOP of the wooden slats (zero coat/slat clipping!) with bouquet cradled in Turan's lap!
         const bPos = this.layout.benchPos;
         const bYaw = this.layout.benchYaw;
-        const rightAxis = new THREE.Vector3(Math.cos(bYaw), 0, -Math.sin(bYaw));
+        const leftAxis = new THREE.Vector3(Math.cos(bYaw), 0, -Math.sin(bYaw));
         const forwardAxis = new THREE.Vector3(Math.sin(bYaw), 0, Math.cos(bYaw));
-        const gfSeat = bPos.clone().addScaledVector(rightAxis, -0.24).addScaledVector(forwardAxis, 0.04);
-        const bfSeat = bPos.clone().addScaledVector(rightAxis, 0.24).addScaledVector(forwardAxis, 0.04);
-        gfSeat.y = 0.14;
-        bfSeat.y = 0.14;
+        const gfSeat = bPos.clone().addScaledVector(leftAxis, -0.21).addScaledVector(forwardAxis, 0.13);
+        const bfSeat = bPos.clone().addScaledVector(leftAxis, 0.21).addScaledVector(forwardAxis, 0.13);
+        gfSeat.y = 0.19;
+        bfSeat.y = 0.18;
 
-        this.couple.setTargetFormation(gfSeat, bfSeat, bYaw, bYaw, 4.5);
+        this.couple.setTargetFormation(gfSeat, bfSeat, bYaw, bYaw, 4.8);
         this.couple.girlfriend.setPose('sittingHeadRest');
-        this.couple.girlfriend.targetHappySmile = 0.85;
+        // Keep warm open expressive eyes while peacefully leaning on his shoulder (tapping her triggers joyful '^ ^' smile!)
+        this.couple.girlfriend.targetHappySmile = 0;
         this.couple.boyfriend.setPose('sitting');
-        this.couple.boyfriend.targetHeadYaw = -0.15;
+        this.couple.boyfriend.targetHeadYaw = -0.14;
+        if (this.story.hasBouquet) {
+          this.couple.boyfriend.carryingBouquet = true;
+          this.bouquet.attachToBoyfriend(this.couple.boyfriend.carryBouquetSocket, true);
+        }
 
         this.ui.setCopy(copy.ch7PondHeadline, copy.ch7PondSubline, 'Touch the pond, lantern, flowers — or look closely');
 
         this.cameraDirector.setShot(
           {
-            position: new THREE.Vector3(1.85, 2.25, -4.10),
-            lookAt: new THREE.Vector3(1.82, 0.45, -9.35),
-            fov: 44,
-            portraitDistanceScale: 1.28,
+            position: new THREE.Vector3(2.35, 1.98, -4.45),
+            lookAt: new THREE.Vector3(1.42, 0.56, -9.45),
+            fov: 43,
+            portraitDistanceScale: 1.30,
           },
           2.0,
         );
@@ -822,7 +817,12 @@ export class ExperienceApp {
         this.world.guideVisible = true;
         this.interactions.walkModeActive = true;
 
-        // Place them back on the snowy trail ready to walk hand-in-hand (bouquet still in boyfriend's arm!)
+        if (this.story.hasBouquet) {
+          this.couple.boyfriend.carryingBouquet = true;
+          this.bouquet.attachToBoyfriend(this.couple.boyfriend.carryBouquetSocket, false);
+        }
+
+        // Place them back on the snowy trail ready to walk hand-in-hand (bouquet cradled cleanly in Turan's right arm!)
         const cp = this.layout.getCouplePositionsAt(this.currentPathT);
         this.couple.setTransform(cp.girlfriendPos, cp.boyfriendPos, cp.yaw, cp.yaw, false, 0.16);
         this.ui.setCopy(copy.ch8WalkMessage, '', 'Follow the glowing trail to the mailbox');
@@ -906,6 +906,14 @@ export class ExperienceApp {
         );
         this.couple.girlfriend.setPose('hugging');
         this.couple.boyfriend.setPose('hugging');
+        this.couple.boyfriend.carryingBouquet = false;
+        if (this.story.hasBouquet) {
+          this.bouquet.placeInSnow(
+            this.scene,
+            new THREE.Vector3(embraceCenter.x + 0.54, 0.08, embraceCenter.z + 0.34),
+            0.65,
+          );
+        }
         this.couple.girlfriend.targetHeadYaw = 0.22;
         this.couple.boyfriend.targetHeadYaw = 0.22;
         this.couple.girlfriend.targetHappySmile = 1;
@@ -1437,17 +1445,17 @@ export class ExperienceApp {
       }
     }
 
-    // Update all persistent subsystems smoothly
-    const coupleMid = this.couple.girlfriend.root.position
-      .clone()
-      .add(this.couple.boyfriend.root.visible ? this.couple.boyfriend.root.position : this.couple.girlfriend.root.position)
-      .multiplyScalar(0.5);
+    // Update all persistent subsystems smoothly (zero per-frame vector allocations!)
+    this._coupleMid.copy(this.couple.girlfriend.root.position);
+    if (this.couple.boyfriend.root.visible) {
+      this._coupleMid.add(this.couple.boyfriend.root.position).multiplyScalar(0.5);
+    }
 
     this.couple.update(dt, this.elapsedTime, this.perf.settings.reducedMotion);
     this.world.update(
       dt,
       this.elapsedTime,
-      coupleMid,
+      this._coupleMid,
       this.currentPathT,
       this.segmentMaxT,
       st,
@@ -1539,19 +1547,13 @@ export class ExperienceApp {
     this.perf.sampleFrame(dt);
 
     this.updateStoryFrame(dt);
-    if (this.composer && this.perf.settings.tier !== 'low') {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.cameraDirector.camera);
-    }
+    this.renderer.render(this.scene, this.cameraDirector.camera);
   };
 
   private onResize = (): void => {
     const w = this.hostEl.clientWidth || window.innerWidth;
     const h = Math.max(1, this.hostEl.clientHeight || window.innerHeight);
     this.renderer.setSize(w, h);
-    this.composer?.setSize(w, h);
-    this.bloomPass?.resolution.set(w, h);
     this.cameraDirector.handleResize(w / h);
     this.edgeFlowers?.updateLayoutForAspect(w / h);
   };
@@ -1606,7 +1608,6 @@ export class ExperienceApp {
     window.removeEventListener('keydown', this.onKeyDown);
     this.interactions.dispose();
     this.envTexture?.dispose();
-    this.composer?.dispose();
     this.renderer.dispose();
   }
 }

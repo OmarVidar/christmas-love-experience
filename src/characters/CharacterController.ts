@@ -56,10 +56,11 @@ export class CharacterRig {
   private smileCrescents: THREE.Object3D | null = null;
   private smileMesh: THREE.Object3D | null = null;
 
-  // Modular sockets for props (gift box, bouquet, envelope)
+  // Modular sockets for props (gift box, offered bouquet, chest-cradled carried bouquet)
   public readonly rightHandSocket = new THREE.Group();
   public readonly leftHandSocket = new THREE.Group();
   public readonly frontHoldSocket = new THREE.Group();
+  public readonly carryBouquetSocket = new THREE.Group();
 
   public pose: CharacterPose = 'idle';
   public carryingBouquet = false;
@@ -119,6 +120,8 @@ export class CharacterRig {
     this.rightHandSocket.position.set(...spec.handGripOffset);
     this.leftHandSocket.position.set(...spec.handGripOffset);
     this.frontHoldSocket.position.set(0, 0.02, 0.24);
+    // Dedicated identity-aligned chest socket so Turan cradles the bouquet cleanly & upright in his right arm!
+    this.carryBouquetSocket.position.set(-0.155, -0.015, 0.165);
 
     if (handR) handR.add(this.rightHandSocket);
     else this.modelContainer.add(this.rightHandSocket);
@@ -126,8 +129,13 @@ export class CharacterRig {
     if (handL) handL.add(this.leftHandSocket);
     else this.modelContainer.add(this.leftHandSocket);
 
-    if (chest) chest.add(this.frontHoldSocket);
-    else this.modelContainer.add(this.frontHoldSocket);
+    if (chest) {
+      chest.add(this.frontHoldSocket);
+      chest.add(this.carryBouquetSocket);
+    } else {
+      this.modelContainer.add(this.frontHoldSocket);
+      this.modelContainer.add(this.carryBouquetSocket);
+    }
   }
 
   private bindFromGLTF(scene: THREE.Object3D): void {
@@ -139,6 +147,14 @@ export class CharacterRig {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false; // Prevent skinned bounds culling edge cases
+        // Keep porcelain face, skin, and dark eyes softly matte so studio reflections never turn eyes pale/white!
+        const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+        if (mat && mat.isMeshStandardMaterial) {
+          if (mat.name.includes('FaceMat') || mat.name.includes('Skin') || mat.name.includes('Lash')) {
+            mat.envMapIntensity = 0.28;
+            mat.roughness = Math.max(mat.roughness, 0.68);
+          }
+        }
       }
       if (obj.name === 'Expr_Eyelid_L') this.eyelidL = obj;
       if (obj.name === 'Expr_Eyelid_R') this.eyelidR = obj;
@@ -396,160 +412,165 @@ export class CharacterRig {
     const stepBounce = Math.abs(Math.sin(this.walkPhase)) * 0.024 * this.wWalk * clamp(effectiveWalk, 0, 1);
     const delightBounce = this.delightTimer > 0 ? Math.abs(Math.sin(time * 8.5)) * 0.032 : 0;
 
-    // Ground/sit root vertical offset
+    // Ground/sit root vertical offset (keep hips cleanly ABOVE wooden bench slats so coats never clip!)
     const hipsEntry = this.bones.get('Hips');
     if (hipsEntry) {
       hipsEntry.bone.position.copy(hipsEntry.restPos);
-      hipsEntry.bone.position.y += stepBounce + delightBounce - this.wSit * 0.085;
-      hipsEntry.bone.position.z += this.wSit * 0.05;
+      hipsEntry.bone.position.y += stepBounce + delightBounce + this.wSit * 0.015;
+      hipsEntry.bone.position.z += this.wSit * 0.03;
     }
 
     // Spine & chest breathing + sitting lean + affectionate sway
     const idleSway = Math.sin(time * 0.9 + this.breathPhase * 0.3) * (reducedMotion ? 0.008 : 0.026);
-    this.applyBoneRot('Hips', this.wSit * -0.06, stepSin * 0.05 * this.wWalk, idleSway * 0.35);
+    this.applyBoneRot('Hips', this.wSit * -0.05, stepSin * 0.05 * this.wWalk, idleSway * 0.35);
     this.applyBoneRot(
       'Spine',
-      breath * 1.4 + this.wWalk * 0.06 + this.wHug * 0.14 - this.wSit * 0.08,
+      breath * 1.4 + this.wWalk * 0.06 + this.wHug * 0.14 - this.wSit * 0.06,
       0,
-      this.wHeadRest * (this.id === 'girlfriend' ? -0.18 : 0.04),
+      this.wHeadRest * (this.id === 'girlfriend' ? -0.15 : 0.04),
     );
     this.applyBoneRot(
       'Chest',
       breath * 1.2 + this.wOffer * 0.08 + this.wHug * 0.12,
       this.wHideGift * 0.14,
-      this.wHeadRest * (this.id === 'girlfriend' ? -0.14 : 0.03),
+      this.wHeadRest * (this.id === 'girlfriend' ? -0.12 : 0.03),
     );
 
     // Head: expressive look-at + idle life + resting head gently on boyfriend's shoulder!
     const headRoll =
-      this.wHeadRest * (this.id === 'girlfriend' ? -0.26 : 0.08) +
-      Math.sin(time * 1.25 + (this.id === 'girlfriend' ? 0 : 2)) * (reducedMotion ? 0.01 : 0.035) +
+      this.wHeadRest * (this.id === 'girlfriend' ? -0.24 : 0.07) +
+      Math.sin(time * 1.25 + (this.id === 'girlfriend' ? 0 : 2)) * (reducedMotion ? 0.01 : 0.032) +
       (this.delightTimer > 0 ? Math.sin(time * 7) * 0.07 : 0);
     const headPitch =
       this.headLookPitch +
       breath * 1.1 +
-      this.wHeadRest * (this.id === 'girlfriend' ? 0.12 : 0.05) +
+      this.wHeadRest * (this.id === 'girlfriend' ? 0.10 : 0.04) +
       this.wOffer * -0.05;
     this.applyBoneRot('Head', headPitch, this.headLookYaw, headRoll);
 
-    // Legs: smooth synchronized walking stride or cozy seated pose
+    // Legs: smooth synchronized walking stride or cozy seated pose (knees bend cleanly over bench front edge!)
     const legSwing = stepSin * 0.44 * this.wWalk * clamp(effectiveWalk, 0, 1.1);
-    const kneeL = Math.max(0, -stepSin) * 0.36 * this.wWalk + this.wSit * 1.22;
-    const kneeR = Math.max(0, stepSin) * 0.36 * this.wWalk + this.wSit * 1.22;
-    this.applyBoneRot('Thigh_L', -legSwing - this.wSit * 1.25, 0, 0.03);
-    this.applyBoneRot('Thigh_R', legSwing - this.wSit * 1.25, 0, -0.03);
+    const kneeL = Math.max(0, -stepSin) * 0.36 * this.wWalk + this.wSit * 1.32;
+    const kneeR = Math.max(0, stepSin) * 0.36 * this.wWalk + this.wSit * 1.32;
+    this.applyBoneRot('Thigh_L', -legSwing - this.wSit * 1.36, 0, 0.03);
+    this.applyBoneRot('Thigh_R', legSwing - this.wSit * 1.36, 0, -0.03);
     this.applyBoneRot('Shin_L', kneeL, 0, 0);
     this.applyBoneRot('Shin_R', kneeR, 0, 0);
-    this.applyBoneRot('Foot_L', this.wSit * 0.16, 0, 0);
-    this.applyBoneRot('Foot_R', this.wSit * 0.16, 0, 0);
+    this.applyBoneRot('Foot_L', this.wSit * 0.12, 0, 0);
+    this.applyBoneRot('Foot_R', this.wSit * 0.12, 0, 0);
 
-    // Arms: rich blend of hiding gift, extending hand, holding hands, walking swing, offering/carrying bouquet, hugging, reaching mailbox
+    // Arms: exact glTF bone-axis verified rotations (rx < 0 = FORWARD, rx > 0 = BACK; UpperArm_L rz > 0 = INWARD, UpperArm_R rz < 0 = INWARD!)
     const isGF = this.id === 'girlfriend';
     const freeArmSwing = stepSin * 0.34 * this.wWalk * clamp(effectiveWalk, 0, 1.1);
 
-    // Base relaxed arm pose (local X rotates arm forward/back, Z rotates arm outward/inward)
-    let uaLx = 0.06;
-    let uaLz = -0.10;
-    let faLx = 0.14;
-    let uaRx = 0.06;
-    let uaRz = 0.10;
-    let faRx = 0.14;
+    // Base relaxed arm pose softly curving forward at sides
+    let uaLx = -0.04;
+    let uaLz = 0.08;
+    let faLx = -0.10;
+    let uaRx = -0.04;
+    let uaRz = -0.08;
+    let faRx = -0.10;
 
     // 1. Girlfriend hiding gift behind back (Panel 1!)
     if (this.wHideGift > 0.001 && isGF) {
-      uaLx += this.wHideGift * -0.58;
-      uaLz += this.wHideGift * 0.36;
-      faLx += this.wHideGift * 0.65;
-      uaRx += this.wHideGift * -0.58;
-      uaRz += this.wHideGift * -0.36;
-      faRx += this.wHideGift * 0.65;
+      uaLx += this.wHideGift * 0.54;
+      uaLz += this.wHideGift * 0.28;
+      faLx += this.wHideGift * -0.58;
+      uaRx += this.wHideGift * 0.54;
+      uaRz += this.wHideGift * -0.28;
+      faRx += this.wHideGift * -0.58;
     }
 
     // 2. Girlfriend extending her hand gently forward toward viewer (Chapter 1 & Chapter 8!)
     if (this.wExtend > 0.001 && isGF) {
-      uaRx += this.wExtend * 0.92;
-      uaRz += this.wExtend * -0.14;
-      faRx += this.wExtend * 0.32;
-      // Other hand gently relaxed or holding behind
-      uaLx += this.wExtend * -0.25;
-      faLx += this.wExtend * 0.35;
+      uaRx += this.wExtend * -0.90;
+      uaRz += this.wExtend * -0.12;
+      faRx += this.wExtend * -0.28;
+      uaLx += this.wExtend * 0.22;
+      faLx += this.wExtend * -0.26;
     }
 
     // 3. Hand-holding stance (GF right hand + BF left hand gently forward & inward; exact clasp finalized by solveHandHolding!)
     if (this.wHold > 0.001) {
       if (isGF) {
-        uaRx += this.wHold * 0.42;
-        uaRz += this.wHold * -0.28;
-        faRx += this.wHold * 0.25;
+        uaRx += this.wHold * -0.34;
+        uaRz += this.wHold * -0.18;
+        faRx += this.wHold * -0.20;
         // Free left arm swings softly when walking
         uaLx += freeArmSwing;
       } else {
-        uaLx += this.wHold * 0.42;
-        uaLz += this.wHold * 0.28;
-        faLx += this.wHold * 0.25;
+        uaLx += this.wHold * -0.34;
+        uaLz += this.wHold * 0.18;
+        faLx += this.wHold * -0.20;
         // Free right arm swings (or cradles bouquet if carrying!)
         uaRx += -freeArmSwing * (1 - this.wCarry);
       }
     }
 
-    // 4. Girlfriend gesturing gracefully toward ornament / rosebud / path
+    // 4. Girlfriend gesturing gracefully forward toward ornament / rosebud / mailbox
     if (this.wGesture > 0.001 && isGF) {
       const wave = Math.sin(time * 2.8) * 0.06;
-      uaRx += this.wGesture * (0.85 + wave);
-      uaRz += this.wGesture * 0.22;
-      faRx += this.wGesture * 0.38;
+      uaRx += this.wGesture * -(0.80 + wave);
+      uaRz += this.wGesture * 0.14;
+      faRx += this.wGesture * -0.32;
     }
 
-    // 5. Offering / receiving bouquet with both arms cupped forward (exact Panel 5!)
+    // 5. Offering / receiving bouquet with both arms cupped warmly forward (exact Panel 5!)
     if (this.wOffer > 0.001) {
-      uaLx += this.wOffer * 0.86;
-      uaLz += this.wOffer * -0.26;
-      faLx += this.wOffer * 0.52;
-      uaRx += this.wOffer * 0.86;
-      uaRz += this.wOffer * 0.26;
-      faRx += this.wOffer * 0.52;
+      uaLx += this.wOffer * -0.78;
+      uaLz += this.wOffer * 0.26;
+      faLx += this.wOffer * -0.46;
+      uaRx += this.wOffer * -0.78;
+      uaRz += this.wOffer * -0.26;
+      faRx += this.wOffer * -0.46;
     }
 
-    // 6. Boyfriend cradling bouquet in his outer right arm while walking/standing!
+    // 6. Boyfriend cradling bouquet snugly against his right chest/arm while walking, standing, or sitting!
     if (this.wCarry > 0.001 && !isGF) {
-      uaRx = 0.72 * this.wCarry + uaRx * (1 - this.wCarry);
-      uaRz = 0.24 * this.wCarry + uaRz * (1 - this.wCarry);
-      faRx = 0.68 * this.wCarry + faRx * (1 - this.wCarry);
+      const sitBlend = this.wSit;
+      const targetUaRx = -0.64 * (1 - sitBlend) + -0.48 * sitBlend;
+      const targetUaRz = -0.26 * (1 - sitBlend) + -0.22 * sitBlend;
+      const targetFaRx = -0.74 * (1 - sitBlend) + -0.58 * sitBlend;
+      uaRx = targetUaRx * this.wCarry + uaRx * (1 - this.wCarry);
+      uaRz = targetUaRz * this.wCarry + uaRz * (1 - this.wCarry);
+      faRx = targetFaRx * this.wCarry + faRx * (1 - this.wCarry);
     }
 
-    // 7. Cozy seated hands resting softly in lap
+    // 7. Cozy seated hands resting softly inward on their laps (zero airplane arms!)
     if (this.wSit > 0.001) {
-      uaLx += this.wSit * 0.42;
-      uaRx += this.wSit * 0.42;
-      faLx += this.wSit * 0.55;
-      faRx += this.wSit * 0.55;
-      uaLz += this.wSit * -0.14;
-      uaRz += this.wSit * 0.14;
+      uaLx += this.wSit * -0.42;
+      uaLz += this.wSit * 0.18;
+      faLx += this.wSit * -0.52;
+      if (isGF || this.wCarry < 0.5) {
+        uaRx += this.wSit * -0.42;
+        uaRz += this.wSit * -0.18;
+        faRx += this.wSit * -0.52;
+      }
     }
 
-    // 8. Reaching warmly into the mailbox
+    // 8. Reaching warmly forward into the mailbox
     if (this.wReach > 0.001 && isGF) {
-      uaRx += this.wReach * 1.05;
-      faRx += this.wReach * 0.22;
+      uaRx += this.wReach * -1.02;
+      faRx += this.wReach * -0.18;
     }
 
     // 9. Warm tender embrace (Chapter 11 Finale!)
     if (this.wHug > 0.001) {
-      uaLx += this.wHug * 0.92;
-      uaLz += this.wHug * -0.45;
-      faLx += this.wHug * 0.68;
-      uaRx += this.wHug * 0.92;
-      uaRz += this.wHug * 0.45;
-      faRx += this.wHug * 0.68;
+      uaLx += this.wHug * -0.88;
+      uaLz += this.wHug * 0.42;
+      faLx += this.wHug * -0.62;
+      uaRx += this.wHug * -0.88;
+      uaRz += this.wHug * -0.42;
+      faRx += this.wHug * -0.62;
     }
 
     // Joyful little bounce / clap gesture on flower bloom delight
-    if (this.delightTimer > 0 && isGF && this.wHold < 0.5) {
+    if (this.delightTimer > 0 && isGF && this.wHold < 0.5 && this.wSit < 0.5) {
       const clap = Math.sin(time * 9.0) * 0.12;
-      uaLx += 0.45;
-      uaRx += 0.45;
-      faLx += 0.55 + clap;
-      faRx += 0.55 - clap;
+      uaLx += -0.44;
+      uaRx += -0.44;
+      faLx += -0.52 + clap;
+      faRx += -0.52 - clap;
     }
 
     this.applyBoneRot('UpperArm_L', uaLx, 0, uaLz);
@@ -600,18 +621,17 @@ export class CharacterRig {
       }
     }
 
-    // Close eyelids both during natural blink and during joyful '^ ^' smile!
-    // Note: glTF Y-up maps vertical eyelid height along bone Y axis
+    // Cleanly blend thin matched-skin eyelids during quick blinks or joyful '^ ^' closed-eye smiles!
     const cover = Math.max(blinkAmt, this.happySmile);
-    const lidScaleY = Math.max(0.001, cover * 1.04);
-    const showLids = cover > 0.05;
+    const lidScaleY = Math.max(0.001, cover * 1.02);
+    const showLids = cover > 0.18;
     if (this.eyelidL) this.eyelidL.scale.set(1, lidScaleY, 1);
     if (this.eyelidR) this.eyelidR.scale.set(1, lidScaleY, 1);
     if (this.eyelidMeshL) this.eyelidMeshL.visible = showLids;
     if (this.eyelidMeshR) this.eyelidMeshR.visible = showLids;
 
     const s = clamp(this.happySmile, 0, 1);
-    const showSmile = s > 0.08;
+    const showSmile = s > 0.18;
     if (this.smileCrescents) this.smileCrescents.scale.set(s || 0.001, s || 0.001, s || 0.001);
     if (this.smileMesh) this.smileMesh.visible = showSmile;
   }

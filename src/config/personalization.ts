@@ -98,16 +98,16 @@ export interface PersonalizationConfig {
 }
 
 export const PERSONALIZATION: PersonalizationConfig = {
-  pageTitle: 'For You — A Winter Night',
-  girlfriendName: 'Elena',
-  boyfriendName: 'my love',
-  petName: 'my love',
+  pageTitle: 'For Turan — A Winter Night',
+  girlfriendName: 'Billur',
+  boyfriendName: 'Turan',
+  petName: 'Turan',
 
   christmasDateLabel: 'Christmas Eve · December 25',
   relationshipSince: 'Every winter, and every season between',
 
   chapters: {
-    ch1Greeting: 'Hey, my love.',
+    ch1Greeting: 'Hey, Turan.',
     ch1Subline: 'I made something for you.',
     ch2Headline: 'Come walk with me.',
     ch2Subline: 'Follow the lanterns through the snow.',
@@ -117,13 +117,13 @@ export const PERSONALIZATION: PersonalizationConfig = {
     ch5GardenHeadline: 'A flower for you.',
     ch5GardenSubline: 'Wake every bud in the quiet snow.',
     ch6BouquetMessage: 'For you. Always.',
-    ch6OfferSubline: 'Just because it’s you.',
+    ch6OfferSubline: 'Just because it’s you, Turan.',
     ch7PondHeadline: 'Stay here a moment.',
     ch7PondSubline: 'Just the snow, the light, and us.',
     ch8WalkMessage: 'One last thing…',
     ch9MailboxHeadline: 'Something waiting for you.',
     ch9EnvelopeHint: 'Break the wax seal',
-    ch11FinalePrimary: 'Merry Christmas, my love.',
+    ch11FinalePrimary: 'Merry Christmas, Turan.',
     ch11FinaleSecondary: 'Out of everyone in this world, I choose you.',
   },
 
@@ -131,7 +131,7 @@ export const PERSONALIZATION: PersonalizationConfig = {
     {
       id: 'burgundy',
       name: 'Velvet Rose',
-      whisper: 'For the quiet way you always make me feel safe.',
+      whisper: 'For the quiet way you always make me feel safe, Turan.',
     },
     {
       id: 'ivory',
@@ -151,21 +151,21 @@ export const PERSONALIZATION: PersonalizationConfig = {
   ],
 
   secrets: {
-    underBenchSecret: 'Secret found: I still smile every time your name lights up my screen.',
-    benchLookWhisper: '“My favorite place in the world is right here.”',
-    finaleStarSecret: 'P.S. Look up whenever you miss me — I’m always thinking of you.',
+    underBenchSecret: 'Secret found: I still smile every time your name lights up my screen, Turan.',
+    benchLookWhisper: '“My favorite place in the world is right here with you.”',
+    finaleStarSecret: 'P.S. Look up whenever you miss me — I’m always thinking of you. — Billur',
   },
 
   letter: {
-    greeting: 'My dearest love,',
+    greeting: 'My dearest Turan,',
     paragraphs: [
       'I wanted to give you something that felt a little bit like what you give me every day — a quiet world where everything slows down and feels warm, even in the middle of winter.',
       'Thank you for being my calm when days get loud, for holding my hand without even thinking about it, and for turning ordinary evenings into the memories I keep closest.',
       'Every lantern we passed, every rose that opened in the snow, and every little footprint behind us is just a small way of saying how deeply grateful I am to walk through life beside you.',
       'No matter how many seasons change or how far the path winds ahead, you are still my favorite adventure, my safest home, and the easiest choice my heart has ever made.',
     ],
-    closing: 'Always, you.',
-    signature: 'Elena',
+    closing: 'Always, yours.',
+    signature: 'Billur',
     memories: [
       {
         date: 'First quiet laugh',
