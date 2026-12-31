@@ -354,6 +354,7 @@ export class BouquetChoreography {
 
   private assemblyOrigin = new THREE.Vector3();
   private descendTargetWorld = new THREE.Vector3();
+  private readonly _focusWorld = new THREE.Vector3();
   private carriedBy: 'none' | 'girlfriend' | 'boyfriend' = 'none';
   private lastMoteEmit = 0;
 
@@ -427,12 +428,12 @@ export class BouquetChoreography {
       { pos: new THREE.Vector3(0.032, 0.172, -0.085), euler: new THREE.Euler(-0.48, -0.2, -0.14), scale: 0.66 },
     ];
 
-    // Touch hit target for accepting the bouquet in Chapter 6!
+    // Generous touch hit target for effortless bouquet acceptance in Chapter 6!
     this.hitTarget = new THREE.Mesh(
-      new THREE.SphereGeometry(0.34, 10, 8),
+      new THREE.SphereGeometry(0.56, 12, 10),
       new THREE.MeshBasicMaterial({ visible: false }),
     );
-    this.hitTarget.position.set(0, 0.12, 0);
+    this.hitTarget.position.set(0, 0.16, 0);
     this.hitTarget.userData = { interactableId: 'bouquet:accept' };
     this.bouquetGroup.add(this.hitTarget);
   }
@@ -446,7 +447,8 @@ export class BouquetChoreography {
   }
 
   public get assemblyFocusWorld(): THREE.Vector3 {
-    return this.bouquetGroup.position;
+    this.bouquetGroup.updateMatrixWorld(true);
+    return this.bouquetGroup.getWorldPosition(this._focusWorld);
   }
 
   public start(
@@ -529,9 +531,10 @@ export class BouquetChoreography {
   public attachToGirlfriend(socket: THREE.Object3D): void {
     this.carriedBy = 'girlfriend';
     socket.add(this.bouquetGroup);
-    this.bouquetGroup.position.set(0, -0.02, 0.04);
-    this.bouquetGroup.rotation.set(0.32, Math.PI, 0);
-    this.bouquetGroup.scale.setScalar(0.78);
+    // Position cleanly in front of girlfriend's cupped hands with satin bow facing boyfriend & camera (Panel 5!)
+    this.bouquetGroup.position.set(0, -0.02, 0.05);
+    this.bouquetGroup.rotation.set(0.28, -0.58, 0);
+    this.bouquetGroup.scale.setScalar(0.80);
     this.bouquetGroup.visible = true;
   }
 

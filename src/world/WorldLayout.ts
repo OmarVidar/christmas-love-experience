@@ -129,7 +129,7 @@ export class WorldLayout {
   /** Computes side-by-side hand-holding world positions for girlfriend (right/inner) and boyfriend (left/inner) */
   public getCouplePositionsAt(
     t: number,
-    spacing = 0.24,
+    spacing = 0.26,
   ): {
     center: THREE.Vector3;
     forward: THREE.Vector3;

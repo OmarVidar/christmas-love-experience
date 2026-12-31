@@ -52,10 +52,11 @@ export class ExperienceApp {
   private edgeFlowers!: ViewportEdgeFlowers;
   private envelopeCloseup!: EnvelopeCloseup;
 
-  // Chapter 1 props & hand interaction glow
+  // Chapter 1 props & dedicated world-space touch hit targets
   private giftBoxObj: THREE.Object3D | null = null;
   private handGlowSprite!: THREE.Sprite;
   private handHitTarget!: THREE.Mesh;
+  private bouquetOfferHitTarget!: THREE.Mesh;
   private gfHitTarget!: THREE.Mesh;
 
   // Movement & continuous walking along WorldLayout.pathCurve
@@ -280,11 +281,19 @@ export class ExperienceApp {
     this.scene.add(this.handGlowSprite);
 
     this.handHitTarget = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 10, 8),
+      new THREE.SphereGeometry(0.34, 10, 8),
       new THREE.MeshBasicMaterial({ visible: false }),
     );
     this.handHitTarget.userData = { interactableId: 'gf:hand' };
     this.scene.add(this.handHitTarget);
+
+    // Dedicated generous world-space hit sphere synced over the offered bouquet in Chapter 6
+    this.bouquetOfferHitTarget = new THREE.Mesh(
+      new THREE.SphereGeometry(0.62, 12, 10),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    this.bouquetOfferHitTarget.userData = { interactableId: 'bouquet:accept' };
+    this.scene.add(this.bouquetOfferHitTarget);
 
     // Touch zone on girlfriend's character (for Chapter 7 pond affectionate glance!)
     this.gfHitTarget = new THREE.Mesh(
@@ -334,6 +343,7 @@ export class ExperienceApp {
     const startPt = this.layout.getPointAt(this.layout.T_START);
     this.couple.setBoyfriendVisible(false);
     this.couple.handsConnected = false;
+    this.couple.clearTargetFormation();
     this.couple.boyfriend.carryingBouquet = false;
     this.couple.girlfriend.root.position.set(startPt.x, 0, startPt.z);
     this.couple.girlfriend.root.rotation.y = Math.PI * 0.16;
@@ -612,13 +622,13 @@ export class ExperienceApp {
         this.gardenAllBloomedAt = null;
         this.couple.handsConnected = false;
         const gc = this.layout.gardenCenter;
-        this.couple.setTransform(
-          new THREE.Vector3(gc.x + 0.35, 0, gc.z + 1.05),
-          new THREE.Vector3(gc.x - 0.35, 0, gc.z + 1.15),
-          Math.PI * 0.92,
-          Math.PI * 1.06,
-          false,
-          0.1,
+        // Keep exact natural left/right sides from walking in (GF on -X, BF on +X) with clean 0.88m spacing & inward gaze toward the roses!
+        this.couple.setTargetFormation(
+          new THREE.Vector3(gc.x - 0.44, 0, gc.z + 1.12),
+          new THREE.Vector3(gc.x + 0.44, 0, gc.z + 1.12),
+          Math.PI * 0.95,
+          Math.PI * 1.09,
+          4.8,
         );
         this.couple.girlfriend.setPose('idle');
         this.couple.boyfriend.setPose('idle');
@@ -654,13 +664,19 @@ export class ExperienceApp {
         this.audio.playBouquetMagic();
         this.ui.setCopy('', '', '');
         this.interactions.setTargets([]);
+
+        // Gently glide the couple into their facing-each-other Panel 5 formation while the bouquet assembles above them!
+        const gc = this.layout.gardenCenter;
+        const gfPos = new THREE.Vector3(gc.x - 0.38, 0, gc.z + 0.14);
+        const bfPos = new THREE.Vector3(gc.x + 0.38, 0, gc.z + 0.14);
+        this.couple.setTargetFormation(gfPos, bfPos, Math.PI * 0.5, -Math.PI * 0.5, 2.2);
         this.couple.girlfriend.setPose('offeringBouquet');
         this.couple.girlfriend.targetHappySmile = 1;
         this.couple.boyfriend.setPose('idle');
 
-        const gfFacePos = this.couple.girlfriend.root.position.clone();
-        const descendTarget = gfFacePos.clone().add(new THREE.Vector3(-0.18, 0.52, -0.18));
-        const origin = this.layout.gardenCenter.clone().add(new THREE.Vector3(0, 0.45, -0.35));
+        // Descend directly into girlfriend's cupped hands in her offering formation!
+        const descendTarget = new THREE.Vector3(gc.x - 0.10, 0.48, gc.z + 0.14);
+        const origin = gc.clone().add(new THREE.Vector3(0, 0.45, -0.35));
 
         this.bouquet.start(this.scene, this.world.gardenRoses, origin, descendTarget);
         this.edgeFlowers.reactToBloom();
@@ -668,11 +684,11 @@ export class ExperienceApp {
       }
 
       case 'CH6_BOUQUET_OFFER': {
-        // Exact Panel 5 iconic romantic pose: girlfriend faces boyfriend offering bouquet with '^ ^' smile!
+        // Exact Panel 5 iconic romantic pose: girlfriend on left (-X) faces boyfriend on right (+X) with clean 0.76m spacing!
         const gc = this.layout.gardenCenter;
-        const gfPos = new THREE.Vector3(gc.x - 0.34, 0, gc.z + 0.12);
-        const bfPos = new THREE.Vector3(gc.x + 0.36, 0, gc.z + 0.12);
-        this.couple.setTransform(gfPos, bfPos, Math.PI * 0.5, -Math.PI * 0.5, false, 0.12);
+        const gfPos = new THREE.Vector3(gc.x - 0.38, 0, gc.z + 0.14);
+        const bfPos = new THREE.Vector3(gc.x + 0.38, 0, gc.z + 0.14);
+        this.couple.setTargetFormation(gfPos, bfPos, Math.PI * 0.5, -Math.PI * 0.5, 4.8);
         this.couple.girlfriend.setPose('offeringBouquet');
         this.couple.girlfriend.targetHappySmile = 1;
         this.couple.boyfriend.setPose('idle');
@@ -680,8 +696,22 @@ export class ExperienceApp {
 
         this.bouquet.attachToGirlfriend(this.couple.girlfriend.frontHoldSocket);
         this.bouquetWaitTapLight.visible = true;
+        this.bouquetOfferHitTarget.position.set(gc.x - 0.06, 0.56, gc.z + 0.14);
+        this.bouquetOfferHitTarget.updateMatrixWorld(true);
 
         this.ui.setCopy(copy.ch6OfferSubline, '', 'Tap the bouquet to accept it');
+        this.ui.setActions([
+          {
+            id: 'accept-bouquet',
+            label: 'Accept bouquet',
+            variant: 'cream',
+            onClick: () => {
+              if (this.story.state === 'CH6_BOUQUET_OFFER') {
+                this.story.transition('CH7_WALK_TO_POND');
+              }
+            },
+          },
+        ]);
         this.cameraDirector.setShot(
           {
             position: new THREE.Vector3(gc.x, 1.05, gc.z + 2.55),
@@ -692,7 +722,9 @@ export class ExperienceApp {
           2.6,
         );
         this.interactions.setTargets([
+          this.bouquetOfferHitTarget,
           this.bouquet.hitTarget,
+          this.gfHitTarget,
           ...this.edgeFlowers.getInteractables(),
         ]);
         break;
@@ -732,12 +764,12 @@ export class ExperienceApp {
         const bYaw = this.layout.benchYaw;
         const rightAxis = new THREE.Vector3(Math.cos(bYaw), 0, -Math.sin(bYaw));
         const forwardAxis = new THREE.Vector3(Math.sin(bYaw), 0, Math.cos(bYaw));
-        const gfSeat = bPos.clone().addScaledVector(rightAxis, -0.22).addScaledVector(forwardAxis, 0.04);
-        const bfSeat = bPos.clone().addScaledVector(rightAxis, 0.22).addScaledVector(forwardAxis, 0.04);
+        const gfSeat = bPos.clone().addScaledVector(rightAxis, -0.24).addScaledVector(forwardAxis, 0.04);
+        const bfSeat = bPos.clone().addScaledVector(rightAxis, 0.24).addScaledVector(forwardAxis, 0.04);
         gfSeat.y = 0.14;
         bfSeat.y = 0.14;
 
-        this.couple.setTransform(gfSeat, bfSeat, bYaw, bYaw, false, 0.16);
+        this.couple.setTargetFormation(gfSeat, bfSeat, bYaw, bYaw, 4.5);
         this.couple.girlfriend.setPose('sittingHeadRest');
         this.couple.girlfriend.targetHappySmile = 0.85;
         this.couple.boyfriend.setPose('sitting');
@@ -793,10 +825,10 @@ export class ExperienceApp {
 
         const mbPos = this.layout.mailboxPos;
         const gfStand = new THREE.Vector3(mbPos.x + 0.62, 0, mbPos.z + 0.52);
-        const bfStand = new THREE.Vector3(mbPos.x + 1.18, 0, mbPos.z + 0.72);
+        const bfStand = new THREE.Vector3(mbPos.x + 1.24, 0, mbPos.z + 0.72);
         const yawToMb = Math.atan2(mbPos.x - gfStand.x, mbPos.z - gfStand.z);
 
-        this.couple.setTransform(gfStand, bfStand, yawToMb, yawToMb + 0.2, false, 0.16);
+        this.couple.setTargetFormation(gfStand, bfStand, yawToMb, yawToMb + 0.2, 4.8);
         this.couple.girlfriend.setPose('gesturing');
         this.couple.boyfriend.setPose('carryingIdle');
 
@@ -847,19 +879,20 @@ export class ExperienceApp {
         this.world.snapArchBloomed(true);
         for (const lan of this.world.lanterns) lan.lit = true;
 
-        // Couple embraces tenderly right in the illuminated final clearing!
+        // Couple embraces tenderly right in the illuminated final clearing (0.42m spacing + gentle cheek-to-cheek turn, zero clipping!)
         const embraceCenter = new THREE.Vector3(-0.78, 0, -18.55);
         this.couple.handsConnected = false;
-        this.couple.setTransform(
-          new THREE.Vector3(embraceCenter.x - 0.14, 0, embraceCenter.z),
-          new THREE.Vector3(embraceCenter.x + 0.14, 0, embraceCenter.z),
+        this.couple.setTargetFormation(
+          new THREE.Vector3(embraceCenter.x - 0.21, 0, embraceCenter.z),
+          new THREE.Vector3(embraceCenter.x + 0.21, 0, embraceCenter.z),
           Math.PI * 0.5,
           -Math.PI * 0.5,
-          false,
-          0.16,
+          4.2,
         );
         this.couple.girlfriend.setPose('hugging');
         this.couple.boyfriend.setPose('hugging');
+        this.couple.girlfriend.targetHeadYaw = 0.22;
+        this.couple.boyfriend.targetHeadYaw = 0.22;
         this.couple.girlfriend.targetHappySmile = 1;
         this.couple.boyfriend.targetHappySmile = 1;
 
@@ -971,8 +1004,8 @@ export class ExperienceApp {
       return;
     }
 
-    // Chapter 6 Accepting the Bouquet
-    if (st === 'CH6_BOUQUET_OFFER' && hit.id === 'bouquet:accept') {
+    // Chapter 6 Accepting the Bouquet (tap the bouquet directly OR tap girlfriend offering it!)
+    if (st === 'CH6_BOUQUET_OFFER' && (hit.id === 'bouquet:accept' || hit.id === 'gf:character')) {
       this.story.transition('CH7_WALK_TO_POND');
       return;
     }
@@ -991,7 +1024,7 @@ export class ExperienceApp {
       } else if (hit.id === 'gf:character') {
         this.pondLookBackTimer = 2.6;
         this.couple.girlfriend.setPose('sitting');
-        this.couple.girlfriend.targetHeadYaw = -0.58;
+        this.couple.girlfriend.targetHeadYaw = 0.58;
         this.couple.girlfriend.triggerDelight(2.0);
         this.audio.playLanternChime();
         this.ui.showWhisper(PERSONALIZATION.secrets.benchLookWhisper, 3600);
@@ -1266,6 +1299,8 @@ export class ExperienceApp {
         this.bouquet.update(dt, this.elapsedTime, this.effects, () => {
           this.story.transition('CH6_BOUQUET_OFFER');
         });
+        // CRITICAL: Never overwrite CH6_BOUQUET_OFFER's camera on the completion frame!
+        if (this.story.state !== 'CH6_BOUQUET_TRANSFORM') break;
         // Smooth camera follows the ascending, swirling floral transformation!
         const focus = this.bouquet.assemblyFocusWorld.clone();
         const orbitAngle = Math.sin(t * 0.45) * 0.35;
@@ -1287,6 +1322,11 @@ export class ExperienceApp {
 
       case 'CH6_BOUQUET_OFFER': {
         this.bouquet.update(dt, this.elapsedTime, this.effects);
+        // Keep dedicated world-space tap sphere synced directly over the offered bouquet!
+        this.bouquet.bouquetGroup.updateMatrixWorld(true);
+        this.bouquet.bouquetGroup.getWorldPosition(this.bouquetOfferHitTarget.position);
+        this.bouquetOfferHitTarget.position.y += 0.12;
+        this.bouquetOfferHitTarget.updateMatrixWorld(true);
         const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTime * 3.2);
         (this.bouquetWaitTapLight.material as THREE.SpriteMaterial).opacity = 0.25 + pulse * 0.45;
         break;

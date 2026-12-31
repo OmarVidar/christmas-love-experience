@@ -667,6 +667,14 @@ export class CoupleController {
   public boyfriendVisible = false;
   public boyfriendAlpha = 0;
 
+  // Continuous smooth destination targets so chapter transitions glide 100% cleanly without freezing halfway!
+  private hasMoveTarget = false;
+  private targetGfPos = new THREE.Vector3();
+  private targetBfPos = new THREE.Vector3();
+  private targetGfYaw = 0;
+  private targetBfYaw = 0;
+  private moveSpeed = 5.5;
+
   private glanceTimer = 4.5;
   private glanceActive = 0;
 
@@ -710,6 +718,7 @@ export class CoupleController {
     instant = false,
     dt = 0.016,
   ): void {
+    this.hasMoveTarget = false;
     if (instant) {
       this.girlfriend.root.position.copy(gfPos);
       this.boyfriend.root.position.copy(bfPos);
@@ -723,8 +732,36 @@ export class CoupleController {
     }
   }
 
+  /** Smoothly glides both characters every frame until they reach their exact chapter formation. */
+  public setTargetFormation(
+    gfPos: THREE.Vector3,
+    bfPos: THREE.Vector3,
+    gfYaw: number,
+    bfYaw: number,
+    speed = 5.2,
+  ): void {
+    this.targetGfPos.copy(gfPos);
+    this.targetBfPos.copy(bfPos);
+    this.targetGfYaw = gfYaw;
+    this.targetBfYaw = bfYaw;
+    this.moveSpeed = speed;
+    this.hasMoveTarget = true;
+  }
+
+  public clearTargetFormation(): void {
+    this.hasMoveTarget = false;
+  }
+
   public update(dt: number, time: number, reducedMotion: boolean): void {
     const safeDt = Math.min(dt, 0.05);
+
+    if (this.hasMoveTarget) {
+      const alpha = 1 - Math.exp(-this.moveSpeed * safeDt);
+      this.girlfriend.root.position.lerp(this.targetGfPos, alpha);
+      this.boyfriend.root.position.lerp(this.targetBfPos, alpha);
+      this.girlfriend.root.rotation.y = dampAngle(this.girlfriend.root.rotation.y, this.targetGfYaw, this.moveSpeed * 1.25, safeDt);
+      this.boyfriend.root.rotation.y = dampAngle(this.boyfriend.root.rotation.y, this.targetBfYaw, this.moveSpeed * 1.25, safeDt);
+    }
 
     // Smooth materialize scale-in for boyfriend in Chapter 1
     const targetBfScale = this.boyfriendVisible ? 1 : 0.001;

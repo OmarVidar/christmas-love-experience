@@ -166,8 +166,8 @@ export class InteractionManager {
       this.callbacks.onWalkHoldChange(false, null);
     }
 
-    // Clean tap gesture (short duration, low finger travel)
-    if (!this.swipeTriggered && !this.holdCompleted && dist < 26 && elapsed < 0.55) {
+    // Clean tap gesture (forgiving mobile thumb drift & comfortable tap duration)
+    if (!this.swipeTriggered && !this.holdCompleted && dist < 38 && elapsed < 0.85) {
       const tapHit = this.downHit ?? this.raycastAt(e.clientX, e.clientY);
       if (tapHit) {
         this.callbacks.onTapTarget(tapHit, e.clientX, e.clientY);
