@@ -799,6 +799,7 @@ export class ExperienceApp {
 
         const pondLantern = this.world.lanterns.find((l) => l.id === 'lan_pond');
         this.interactions.setTargets([
+          ...this.world.wildlife.interactiveTargets,
           this.world.pondHitTarget,
           this.world.benchHitSecret,
           this.gfHitTarget,
@@ -976,6 +977,18 @@ export class ExperienceApp {
       const idx = hit.object.userData.edgeIndex as number;
       this.edgeFlowers.reactToBloom(idx);
       this.audio.playLanternChime();
+      return;
+    }
+
+    // 1b. Petting friendly winter puppies in the valley!
+    if (hit.id.startsWith('wildlife:')) {
+      const wId = hit.object.userData.wildlifeId as string;
+      const burstPos = this.world.wildlife.triggerDogJoy(wId);
+      if (burstPos) {
+        this.effects.emitGoldenMotes(burstPos, 10, 0.35, 0.55);
+        this.audio.playLanternChime();
+        this.ui.showWhisper('The little puppy wags its tail happily at you.', 2600);
+      }
       return;
     }
 

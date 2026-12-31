@@ -74,9 +74,6 @@ export class CharacterRig {
   private walkPhase = 0;
   private walkSpeed = 0;
   private breathPhase = 0;
-  private blinkTimer = 2.2;
-  private blinkProgress = 0;
-  private isBlinking = false;
   private delightTimer = 0;
   private prevWorldPos = new THREE.Vector3();
   private velocity = new THREE.Vector3();
@@ -101,7 +98,6 @@ export class CharacterRig {
     this.root.name = `Character_${id}`;
     this.root.add(this.modelContainer);
     this.breathPhase = id === 'girlfriend' ? 0 : 1.7;
-    this.blinkTimer = id === 'girlfriend' ? 2.4 : 3.6;
 
     if (gltf) {
       const cloned = AssetLoader.cloneSkinned(gltf.scene);
@@ -180,11 +176,13 @@ export class CharacterRig {
       }
     }
 
-    // Ensure eyelid & happy-smile overlays start cleanly hidden at rest
+    // Permanently keep eyelid & crescent overlays hidden so Billur & Turan's crisp dark expressive eyes always shine cleanly
     if (this.eyelidMeshL) this.eyelidMeshL.visible = false;
     if (this.eyelidMeshR) this.eyelidMeshR.visible = false;
     if (this.smileMesh) this.smileMesh.visible = false;
-    if (this.smileCrescents) this.smileCrescents.scale.set(0.001, 0.001, 0.001);
+    if (this.eyelidL) this.eyelidL.scale.set(0.0001, 0.0001, 0.0001);
+    if (this.eyelidR) this.eyelidR.scale.set(0.0001, 0.0001, 0.0001);
+    if (this.smileCrescents) this.smileCrescents.scale.set(0.0001, 0.0001, 0.0001);
   }
 
   /**
@@ -603,37 +601,12 @@ export class CharacterRig {
     this.updateEyes(safeDt);
   }
 
-  private updateEyes(dt: number): void {
-    this.blinkTimer -= dt;
-    if (!this.isBlinking && this.blinkTimer <= 0) {
-      this.isBlinking = true;
-      this.blinkProgress = 0;
-    }
-    let blinkAmt = 0;
-    if (this.isBlinking) {
-      this.blinkProgress += dt * 7.5;
-      if (this.blinkProgress >= Math.PI) {
-        this.isBlinking = false;
-        this.blinkTimer = 2.6 + Math.random() * 3.4;
-        blinkAmt = 0;
-      } else {
-        blinkAmt = Math.sin(this.blinkProgress);
-      }
-    }
-
-    // Cleanly blend thin matched-skin eyelids during quick blinks or joyful '^ ^' closed-eye smiles!
-    const cover = Math.max(blinkAmt, this.happySmile);
-    const lidScaleY = Math.max(0.001, cover * 1.02);
-    const showLids = cover > 0.18;
-    if (this.eyelidL) this.eyelidL.scale.set(1, lidScaleY, 1);
-    if (this.eyelidR) this.eyelidR.scale.set(1, lidScaleY, 1);
-    if (this.eyelidMeshL) this.eyelidMeshL.visible = showLids;
-    if (this.eyelidMeshR) this.eyelidMeshR.visible = showLids;
-
-    const s = clamp(this.happySmile, 0, 1);
-    const showSmile = s > 0.18;
-    if (this.smileCrescents) this.smileCrescents.scale.set(s || 0.001, s || 0.001, s || 0.001);
-    if (this.smileMesh) this.smileMesh.visible = showSmile;
+  private updateEyes(_dt: number): void {
+    // Keep blinking and skin eyelid overlays disabled so their expressive painted dark eyes
+    // remain crisp and artifact-free across every lighting angle and browser.
+    if (this.eyelidMeshL && this.eyelidMeshL.visible) this.eyelidMeshL.visible = false;
+    if (this.eyelidMeshR && this.eyelidMeshR.visible) this.eyelidMeshR.visible = false;
+    if (this.smileMesh && this.smileMesh.visible) this.smileMesh.visible = false;
   }
 
   /**

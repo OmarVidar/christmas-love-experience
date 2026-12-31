@@ -5,6 +5,7 @@ import { clamp, damp, easeInOutCubic, easeOutBack, easeOutCubic } from '../core/
 import type { EnvironmentEffects } from './EnvironmentEffects';
 import { BloomingRose, ROSE_PALETTES, type RosePalette } from './InteractiveFlowers';
 import { createMidnightPlumBackdrop } from './StudioEnvironment';
+import { WinterWildlife } from './WinterWildlife';
 import type { WorldLayout } from './WorldLayout';
 
 interface LanternInstance {
@@ -134,8 +135,18 @@ export class WinterWorld {
   private ringTex: THREE.CanvasTexture;
 
   // Ambient open-world richness animations (zero per-frame GC!)
+  public readonly wildlife = new WinterWildlife();
   private fairyBulbMat: THREE.MeshBasicMaterial | null = null;
+  private treeLedGoldMat: THREE.MeshBasicMaterial | null = null;
+  private treeLedRoseMat: THREE.MeshBasicMaterial | null = null;
   private starfieldMat: THREE.PointsMaterial | null = null;
+  private starfieldCoolMat: THREE.PointsMaterial | null = null;
+  private shootingStarMesh: THREE.Mesh | null = null;
+  private shootingStarMat: THREE.MeshBasicMaterial | null = null;
+  private fireflyPoints: THREE.Points | null = null;
+  private fireflyPositions!: Float32Array;
+  private fireflyBase!: Float32Array;
+  private smokePuffs: Array<{ mesh: THREE.Mesh; origin: THREE.Vector3; phase: number }> = [];
   private pondMoonShimmer: THREE.Mesh | null = null;
   private readonly _tmpVecA = new THREE.Vector3();
   private readonly _tmpVecB = new THREE.Vector3();
@@ -246,10 +257,11 @@ export class WinterWorld {
     // 6. Miniature Lanterns along the journey
     this.buildLanterns(propsGltf);
 
-    // 7. Rich Instanced Winter Valley: 86 snow-laden alpine pines, holly berry shrubs,
-    //    fairy-light trail garlands, distant warm-lit cottages & starry midnight sky!
+    // 7. Rich Instanced Winter Valley: 83 snow-laden alpine pines with twinkling LEDs,
+    //    bright starry sky + moon + shooting star, cottages w/ chimney smoke, fireflies & animated wildlife!
     this.buildEvergreens();
     this.buildWinterValleyRichness();
+    this.group.add(this.wildlife.group);
 
     // 8. Chapter 3 Miniature Christmas Tree + Floating Glowing Ornament
     this.ornamentHitTarget = this.buildChristmasTree();
@@ -420,30 +432,6 @@ export class WinterWorld {
     pathMesh.receiveShadow = true;
     this.group.add(pathMesh);
 
-    // Extra soft glowing snow cushion right beneath the girlfriend in Chapter 1 (exact Panel 1 snow pad!)
-    const startPad = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.18, 1.62, 0.09, 32),
-      pathMat,
-    );
-    startPad.position.set(0, -0.005, 20.5);
-    startPad.receiveShadow = true;
-    this.group.add(startPad);
-
-    const startSnowGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.4, 3.4),
-      new THREE.MeshBasicMaterial({
-        map: this.glowTex,
-        color: 0xf4dcf0,
-        transparent: true,
-        opacity: 0.28,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    startSnowGlow.rotation.x = -Math.PI * 0.5;
-    startSnowGlow.position.set(0, 0.044, 20.5);
-    this.group.add(startSnowGlow);
-
     // Soft tapered snowdrift clearings blending gently into the valley snow (zero harsh flat disc edges!)
     const makeSoftClearingDrift = (cx: number, cz: number, rx: number, rz: number): void => {
       const geo = new THREE.CircleGeometry(1, 36);
@@ -463,6 +451,24 @@ export class WinterWorld {
       mesh.receiveShadow = true;
       this.group.add(mesh);
     };
+
+    // Soft glowing Chapter 1 opening snowdrift (matches Panel 1 softly without hard cylinder edges!)
+    makeSoftClearingDrift(0, 20.5, 2.05, 1.95);
+
+    const startSnowGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 3.4),
+      new THREE.MeshBasicMaterial({
+        map: this.glowTex,
+        color: 0xf4dcf0,
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    startSnowGlow.rotation.x = -Math.PI * 0.5;
+    startSnowGlow.position.set(0, 0.044, 20.5);
+    this.group.add(startSnowGlow);
 
     makeSoftClearingDrift(this.layout.gardenCenter.x, this.layout.gardenCenter.z, 3.35, 3.25);
     makeSoftClearingDrift(-0.85, -18.75, 3.05, 2.95);
@@ -712,15 +718,57 @@ export class WinterWorld {
     foliageInst.instanceMatrix.needsUpdate = true;
     snowInst.instanceMatrix.needsUpdate = true;
     this.group.add(trunkInst, foliageInst, snowInst);
+
+    // Twinkling warm-gold & soft rose-champagne LED string lights spiraling around 18 prominent pines!
+    const ledTreeIndices = [0, 1, 2, 4, 5, 8, 9, 12, 13, 16, 17, 20, 21, 24, 25, 28, 29, 30];
+    const ledsPerTree = 16;
+    const goldCoords: THREE.Vector3[] = [];
+    const roseCoords: THREE.Vector3[] = [];
+    for (const ti of ledTreeIndices) {
+      const [tx, tz, sc] = placements[ti];
+      const distCenter = Math.max(0, Math.abs(tx) - 5.2);
+      const groundY = clamp(distCenter / 8.0, 0, 1) * 0.55 - 0.06;
+      for (let k = 0; k < ledsPerTree; k++) {
+        const u = k / (ledsPerTree - 1);
+        const y = groundY + (0.58 + u * 2.02) * sc;
+        const r = (0.86 * (1 - u * 0.72) + 0.05) * sc;
+        const ang = u * Math.PI * 5.2 + ti * 1.1;
+        const pt = new THREE.Vector3(tx + Math.cos(ang) * r, y, tz + Math.sin(ang) * r);
+        if ((k + ti) % 3 === 0) roseCoords.push(pt);
+        else goldCoords.push(pt);
+      }
+    }
+    const ledGeo = new THREE.SphereGeometry(0.044, 7, 6);
+    this.treeLedGoldMat = new THREE.MeshBasicMaterial({ color: 0xffd78a, fog: false });
+    this.treeLedRoseMat = new THREE.MeshBasicMaterial({ color: 0xffb8c6, fog: false });
+    const ledGoldInst = new THREE.InstancedMesh(ledGeo, this.treeLedGoldMat, goldCoords.length);
+    const ledRoseInst = new THREE.InstancedMesh(ledGeo, this.treeLedRoseMat, roseCoords.length);
+    goldCoords.forEach((p, idx) => {
+      dummy.position.copy(p);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      ledGoldInst.setMatrixAt(idx, dummy.matrix);
+    });
+    roseCoords.forEach((p, idx) => {
+      dummy.position.copy(p);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      ledRoseInst.setMatrixAt(idx, dummy.matrix);
+    });
+    ledGoldInst.instanceMatrix.needsUpdate = true;
+    ledRoseInst.instanceMatrix.needsUpdate = true;
+    this.group.add(ledGoldInst, ledRoseInst);
   }
 
   /**
    * Handcrafted Open-World Richness Layer (all GPU-instanced for zero frame drops!):
-   *  - 220 twinkling midnight twilight stars arching overhead
-   *  - 3 cozy distant alpine snow-roofed cottages with warm glowing golden windows
+   *  - 420 bright fog-exempt twinkling stars + glowing crescent moon + periodic shooting star!
+   *  - 3 cozy distant alpine snow-roofed cottages with glowing windows & curling chimney smoke
    *  - Rustic snow-capped trailside timber posts draped with warm twinkling fairy-light garlands
-   *  - 56 snow-dusted evergreen holly shrubs with tiny crimson winter berries bordering clearings
-   *  - Rolling organic snowmounds softening valley contours
+   *  - 48 drifting golden woodland fireflies hovering softly over snow & reeds
+   *  - Snow-dusted evergreen holly shrubs with tiny crimson winter berries bordering clearings
    */
   private buildWinterValleyRichness(): void {
     let seed = 4242;
@@ -729,42 +777,114 @@ export class WinterWorld {
       return (seed - 1) / 2147483646;
     };
 
-    // 1. Twinkling Twilight Starfield Dome overhead
-    const starCount = 220;
-    const starPos = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
+    // 1. Vivid Twinkling Starfield Dome (fog: false so crisp stars sparkle brightly right above the pines!)
+    const warmStarCount = 240;
+    const warmStarPos = new Float32Array(warmStarCount * 3);
+    for (let i = 0; i < warmStarCount; i++) {
       const theta = rand() * Math.PI * 2;
-      const phi = 0.14 + rand() * 0.95; // Above horizon across the upper twilight sky
-      const rad = 44 + rand() * 14;
-      starPos[i * 3] = Math.cos(theta) * Math.cos(phi) * rad;
-      starPos[i * 3 + 1] = Math.sin(phi) * rad + 2.5;
-      starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * rad - 4;
+      const phi = 0.04 + rand() * 0.92; // Low enough to shine right above tree silhouettes in EVERY camera shot!
+      const rad = 46 + rand() * 12;
+      warmStarPos[i * 3] = Math.cos(theta) * Math.cos(phi) * rad;
+      warmStarPos[i * 3 + 1] = Math.sin(phi) * rad + 1.8;
+      warmStarPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * rad - 4;
     }
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const warmStarGeo = new THREE.BufferGeometry();
+    warmStarGeo.setAttribute('position', new THREE.BufferAttribute(warmStarPos, 3));
     this.starfieldMat = new THREE.PointsMaterial({
       map: this.glowTex,
-      color: 0xf7e7d8,
-      size: 0.42,
+      color: 0xfff0d4,
+      size: 1.05,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      fog: false,
     });
-    const stars = new THREE.Points(starGeo, this.starfieldMat);
-    stars.frustumCulled = false;
-    this.group.add(stars);
+    const warmStars = new THREE.Points(warmStarGeo, this.starfieldMat);
+    warmStars.frustumCulled = false;
+    this.group.add(warmStars);
 
-    // 2. Cozy Distant Snow-Roofed Storybook Cottages on the valley hills (warm amber glowing windows!)
+    // Secondary layer of delicate cool diamond-silver stars twinkling out of phase!
+    const coolStarCount = 180;
+    const coolStarPos = new Float32Array(coolStarCount * 3);
+    for (let i = 0; i < coolStarCount; i++) {
+      const theta = rand() * Math.PI * 2;
+      const phi = 0.06 + rand() * 0.96;
+      const rad = 48 + rand() * 10;
+      coolStarPos[i * 3] = Math.cos(theta) * Math.cos(phi) * rad;
+      coolStarPos[i * 3 + 1] = Math.sin(phi) * rad + 2.2;
+      coolStarPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * rad - 4;
+    }
+    const coolStarGeo = new THREE.BufferGeometry();
+    coolStarGeo.setAttribute('position', new THREE.BufferAttribute(coolStarPos, 3));
+    this.starfieldCoolMat = new THREE.PointsMaterial({
+      map: this.glowTex,
+      color: 0xdce6ff,
+      size: 0.72,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const coolStars = new THREE.Points(coolStarGeo, this.starfieldCoolMat);
+    coolStars.frustumCulled = false;
+    this.group.add(coolStars);
+
+    // Glowing Storybook Moon + Soft Moonlit Halo high over the winter valley (fog: false!)
+    const moonGroup = new THREE.Group();
+    moonGroup.position.set(-14.5, 17.5, -44.0);
+    const moonDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(2.1, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfff3de, fog: false }),
+    );
+    const moonHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xffe6c4,
+        transparent: true,
+        opacity: 0.44,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    moonHalo.scale.set(11.5, 11.5, 1);
+    moonGroup.add(moonDisc, moonHalo);
+    this.group.add(moonGroup);
+
+    // Periodic delicate golden shooting star streaking across the twilight sky!
+    this.shootingStarMat = new THREE.MeshBasicMaterial({
+      color: 0xfff0c8,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.shootingStarMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.085), this.shootingStarMat);
+    this.shootingStarMesh.position.set(8, 18, -36);
+    this.shootingStarMesh.rotation.z = -0.32;
+    this.group.add(this.shootingStarMesh);
+
+    // 2. Cozy Distant Snow-Roofed Storybook Cottages on the valley hills (warm amber glowing windows + chimney smoke!)
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x382a34, roughness: 0.88 });
     const roofSnowMat = new THREE.MeshStandardMaterial({ color: 0xdcd4eb, roughness: 0.82 });
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xffd28c });
+    const winMat = new THREE.MeshBasicMaterial({ color: 0xffd28c, fog: false });
+    const smokeMat = new THREE.MeshBasicMaterial({
+      color: 0xe6dff0,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    });
+    const smokeGeo = new THREE.SphereGeometry(0.18, 7, 6);
     const cottageSpecs: Array<[number, number, number, number]> = [
       [-10.8, 7.4, 0.55, 0.95],   // Far left hillside behind arch
       [10.4, -12.6, -0.78, 1.05], // Across the frozen pond valley
       [-9.8, -23.4, 0.42, 1.0],   // Cozy hamlet glow behind finale clearing
     ];
-    for (const [cx, cz, cyaw, csc] of cottageSpecs) {
+    for (let ci = 0; ci < cottageSpecs.length; ci++) {
+      const [cx, cz, cyaw, csc] = cottageSpecs[ci];
       const cot = new THREE.Group();
       cot.position.set(cx, 0.42, cz);
       cot.rotation.y = cyaw;
@@ -791,6 +911,7 @@ export class WinterWorld {
           opacity: 0.42,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          fog: false,
         }),
       );
       halo.position.set(0, 0.72, 0.88);
@@ -798,13 +919,59 @@ export class WinterWorld {
 
       cot.add(body, roof, chimney, win1, win2, halo);
       this.group.add(cot);
+
+      // 3 lazy rising chimney smoke wisps per cottage!
+      const chimneyWorld = new THREE.Vector3(
+        cx + Math.cos(cyaw) * 0.45 * csc - Math.sin(cyaw) * 0.22 * csc,
+        0.42 + 1.98 * csc,
+        cz - Math.sin(cyaw) * 0.45 * csc - Math.cos(cyaw) * 0.22 * csc,
+      );
+      for (let s = 0; s < 3; s++) {
+        const puff = new THREE.Mesh(smokeGeo, smokeMat);
+        puff.position.copy(chimneyWorld);
+        this.group.add(puff);
+        this.smokePuffs.push({ mesh: puff, origin: chimneyWorld.clone(), phase: ci * 0.37 + s / 3 });
+      }
     }
+
+    // Gentle drifting golden woodland fireflies floating peacefully throughout the winter valley!
+    const ffCount = 48;
+    this.fireflyPositions = new Float32Array(ffCount * 3);
+    this.fireflyBase = new Float32Array(ffCount * 3);
+    for (let i = 0; i < ffCount; i++) {
+      const t = rand();
+      const pt = this.layout.getPointAt(t);
+      const x = pt.x + (rand() - 0.5) * 9.5;
+      const y = 0.45 + rand() * 1.85;
+      const z = pt.z + (rand() - 0.5) * 4.0;
+      this.fireflyBase[i * 3] = x;
+      this.fireflyBase[i * 3 + 1] = y;
+      this.fireflyBase[i * 3 + 2] = z;
+      this.fireflyPositions[i * 3] = x;
+      this.fireflyPositions[i * 3 + 1] = y;
+      this.fireflyPositions[i * 3 + 2] = z;
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(this.fireflyPositions, 3));
+    const ffMat = new THREE.PointsMaterial({
+      map: this.glowTex,
+      color: 0xffd996,
+      size: 0.22,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    this.fireflyPoints = new THREE.Points(ffGeo, ffMat);
+    this.fireflyPoints.frustumCulled = false;
+    this.group.add(this.fireflyPoints);
 
     // 3. Charming Trailside Snow-Capped Posts + Draped Warm Golden Fairy-Light Garlands!
     const postWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2a24, roughness: 0.88 });
     const postSnowMat = new THREE.MeshStandardMaterial({ color: 0xe4ddf2, roughness: 0.82 });
     const wireMat = new THREE.MeshBasicMaterial({ color: 0x261d28 });
-    this.fairyBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd796 });
+    this.fairyBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd796, fog: false });
 
     const garlandChains: Array<Array<[number, number]>> = [
       // Right curve along early walk toward Christmas tree
@@ -1629,12 +1796,60 @@ export class WinterWorld {
       skyMat.uniforms.uWarmth.value = this.currentWarmth;
     }
     if (this.starfieldMat) {
-      this.starfieldMat.opacity = 0.32 + this.worldBrightness * 0.34 + Math.sin(time * 1.6) * 0.05;
+      this.starfieldMat.opacity = 0.65 + this.worldBrightness * 0.26 + Math.sin(time * 1.9) * 0.12;
+    }
+    if (this.starfieldCoolMat) {
+      this.starfieldCoolMat.opacity = 0.56 + this.worldBrightness * 0.24 + Math.cos(time * 2.3) * 0.14;
+    }
+    if (this.treeLedGoldMat && this.treeLedRoseMat) {
+      const gTwinkle = 0.76 + 0.24 * Math.sin(time * 3.1);
+      const rTwinkle = 0.76 + 0.24 * Math.cos(time * 2.7 + 1.1);
+      this.treeLedGoldMat.color.setRGB(1.0 * gTwinkle, 0.84 * gTwinkle, 0.54 * gTwinkle);
+      this.treeLedRoseMat.color.setRGB(1.0 * rTwinkle, 0.72 * rTwinkle, 0.78 * rTwinkle);
     }
     if (this.fairyBulbMat) {
-      const twinkle = 0.82 + 0.18 * Math.sin(time * 2.8);
+      const twinkle = 0.80 + 0.20 * Math.sin(time * 2.8);
       this.fairyBulbMat.color.setRGB(1.0 * twinkle, 0.83 * twinkle, 0.58 * twinkle);
     }
+    // Periodic delicate shooting star streaking smoothly across upper twilight sky
+    if (this.shootingStarMesh && this.shootingStarMat) {
+      const period = 8.5;
+      const localT = time % period;
+      if (localT < 1.15 && this.worldBrightness > 0.35) {
+        const u = localT / 1.15;
+        this.shootingStarMesh.visible = true;
+        this.shootingStarMesh.position.set(16 - u * 30, 19.5 - u * 8.5, -36);
+        this.shootingStarMat.opacity = Math.sin(u * Math.PI) * 0.9;
+      } else {
+        this.shootingStarMesh.visible = false;
+      }
+    }
+    // Lazy rising chimney smoke puffs from the cozy cottages
+    for (let i = 0; i < this.smokePuffs.length; i++) {
+      const sp = this.smokePuffs[i];
+      const u = (time * 0.16 + sp.phase) % 1;
+      sp.mesh.position.set(
+        sp.origin.x + Math.sin(u * Math.PI * 2 + i) * 0.25 + u * 0.45,
+        sp.origin.y + u * 1.65,
+        sp.origin.z + Math.cos(u * Math.PI * 1.5 + i) * 0.18,
+      );
+      const sc = 0.55 + u * 1.45;
+      sp.mesh.scale.setScalar(sc);
+      sp.mesh.visible = u < 0.92;
+    }
+    // Gently bobbing golden woodland fireflies
+    if (this.fireflyPoints) {
+      const ffCount = this.fireflyPositions.length / 3;
+      for (let i = 0; i < ffCount; i++) {
+        const idx = i * 3;
+        this.fireflyPositions[idx] = this.fireflyBase[idx] + Math.sin(time * 0.9 + i * 1.7) * 0.45;
+        this.fireflyPositions[idx + 1] = this.fireflyBase[idx + 1] + Math.sin(time * 1.4 + i * 2.3) * 0.28;
+        this.fireflyPositions[idx + 2] = this.fireflyBase[idx + 2] + Math.cos(time * 0.8 + i * 1.3) * 0.42;
+      }
+      this.fireflyPoints.geometry.attributes.position.needsUpdate = true;
+    }
+    // Animate living winter dogs, bunnies, fox, deer & gliding winter birds!
+    this.wildlife.update(safeDt, time, false);
     if (this.pondMoonShimmer) {
       (this.pondMoonShimmer.material as THREE.MeshBasicMaterial).opacity = 0.18 + Math.sin(time * 1.3) * 0.05;
     }
