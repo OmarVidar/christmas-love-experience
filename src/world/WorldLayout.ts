@@ -58,7 +58,8 @@ export class WorldLayout {
   public readonly mailboxPos = new THREE.Vector3(-1.72, 0.0, -19.25);
   public readonly mailboxYaw = 0.58; // Angled welcomingly toward couple
 
-  // 4 Hero Interactive Roses arranged in a semi-circular secret garden around the couple
+  // 4 Hero Interactive Roses arranged in a balanced mobile-first diamond amphitheater
+  // Every bud stays squarely inside narrow portrait mobile viewports (360px+) with 130px+ touch spacing!
   public readonly gardenRoses: Array<{
     id: 'burgundy' | 'ivory' | 'pink' | 'blossom';
     pos: THREE.Vector3;
@@ -69,35 +70,35 @@ export class WorldLayout {
   }> = [
     {
       id: 'burgundy',
-      pos: new THREE.Vector3(-3.05, 0.0, 1.15),
-      colorHex: 0x7b182e,
-      emissiveHex: 0x5c1122,
+      pos: new THREE.Vector3(-1.65, 0.0, 1.42),
+      colorHex: 0x8a1c34,
+      emissiveHex: 0x691428,
       interaction: 'tap',
-      scale: 1.55,
+      scale: 1.48,
     },
     {
       id: 'ivory',
-      pos: new THREE.Vector3(-3.35, 0.0, -0.55),
-      colorHex: 0xf4e7d6,
-      emissiveHex: 0x7a6552,
+      pos: new THREE.Vector3(-2.27, 0.0, 0.42),
+      colorHex: 0xf6ead8,
+      emissiveHex: 0x856f58,
       interaction: 'hold',
-      scale: 1.58,
-    },
-    {
-      id: 'pink',
-      pos: new THREE.Vector3(-1.95, 0.0, -1.65),
-      colorHex: 0xcf7a8b,
-      emissiveHex: 0x7a3444,
-      interaction: 'tap_spring',
       scale: 1.50,
     },
     {
-      id: 'blossom',
-      pos: new THREE.Vector3(-0.35, 0.0, -0.75),
-      colorHex: 0xf0d6df,
-      emissiveHex: 0x8a5b6a,
-      interaction: 'swipe',
+      id: 'pink',
+      pos: new THREE.Vector3(-1.03, 0.0, 0.42),
+      colorHex: 0xd98496,
+      emissiveHex: 0x823748,
+      interaction: 'tap_spring',
       scale: 1.48,
+    },
+    {
+      id: 'blossom',
+      pos: new THREE.Vector3(-1.65, 0.0, -0.42),
+      colorHex: 0xf3dce5,
+      emissiveHex: 0x916072,
+      interaction: 'swipe',
+      scale: 1.46,
     },
   ];
 

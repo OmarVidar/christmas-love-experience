@@ -1332,23 +1332,36 @@ export class WinterWorld {
     );
     this.coupleRimLight.intensity = this.worldBrightness * (2.4 + this.currentWarmth * 0.8);
 
-    // Assign the 2 pooled feature PointLights to the two closest lit lanterns for genuine warm dynamic shadows/highlights!
-    const litLanterns = this.lanterns
-      .filter((l) => l.intensity > 0.05)
-      .sort((a, b) => a.lightPos.distanceToSquared(coupleCenter) - b.lightPos.distanceToSquared(coupleCenter));
+    // Assign the 2 pooled feature PointLights: in Chapter 5 bathe the 4 hero roses in lush studio warmth (Panel 3!),
+    // otherwise track the two closest lit lanterns for genuine warm dynamic highlights!
+    if (activeState === 'CH5_GARDEN_BLOOM' || activeState === 'CH6_BOUQUET_TRANSFORM') {
+      const gc = this.layout.gardenCenter;
+      this.featureLightA.position.lerp(new THREE.Vector3(gc.x, 1.65, gc.z + 1.05), 1 - Math.exp(-4 * safeDt));
+      this.featureLightA.intensity = damp(this.featureLightA.intensity, 3.3, 4.5, safeDt);
+      this.featureLightA.color.setHex(0xffd4ae);
 
-    if (litLanterns[0]) {
-      this.featureLightA.position.lerp(litLanterns[0].lightPos, 1 - Math.exp(-4 * safeDt));
-      this.featureLightA.intensity = damp(this.featureLightA.intensity, litLanterns[0].intensity * (2.6 + litLanterns[0].warmBoost * 1.4), 5, safeDt);
-      this.featureLightA.color.setHex(0xffbe74).lerp(new THREE.Color(0xff9686), litLanterns[0].warmBoost * 0.55);
+      this.featureLightB.position.lerp(new THREE.Vector3(gc.x, 1.35, gc.z - 0.75), 1 - Math.exp(-4 * safeDt));
+      this.featureLightB.intensity = damp(this.featureLightB.intensity, 2.4, 4.5, safeDt);
+      this.featureLightB.color.setHex(0xffb4be);
     } else {
-      this.featureLightA.intensity = damp(this.featureLightA.intensity, 0, 4, safeDt);
-    }
-    if (litLanterns[1]) {
-      this.featureLightB.position.lerp(litLanterns[1].lightPos, 1 - Math.exp(-4 * safeDt));
-      this.featureLightB.intensity = damp(this.featureLightB.intensity, litLanterns[1].intensity * 2.2, 5, safeDt);
-    } else {
-      this.featureLightB.intensity = damp(this.featureLightB.intensity, 0, 4, safeDt);
+      const litLanterns = this.lanterns
+        .filter((l) => l.intensity > 0.05)
+        .sort((a, b) => a.lightPos.distanceToSquared(coupleCenter) - b.lightPos.distanceToSquared(coupleCenter));
+
+      if (litLanterns[0]) {
+        this.featureLightA.position.lerp(litLanterns[0].lightPos, 1 - Math.exp(-4 * safeDt));
+        this.featureLightA.intensity = damp(this.featureLightA.intensity, litLanterns[0].intensity * (2.6 + litLanterns[0].warmBoost * 1.4), 5, safeDt);
+        this.featureLightA.color.setHex(0xffbe74).lerp(new THREE.Color(0xff9686), litLanterns[0].warmBoost * 0.55);
+      } else {
+        this.featureLightA.intensity = damp(this.featureLightA.intensity, 0, 4, safeDt);
+      }
+      if (litLanterns[1]) {
+        this.featureLightB.position.lerp(litLanterns[1].lightPos, 1 - Math.exp(-4 * safeDt));
+        this.featureLightB.intensity = damp(this.featureLightB.intensity, litLanterns[1].intensity * 2.2, 5, safeDt);
+        this.featureLightB.color.setHex(0xffc378);
+      } else {
+        this.featureLightB.intensity = damp(this.featureLightB.intensity, 0, 4, safeDt);
+      }
     }
 
     // 2. Update lanterns glow & subtle organic candlelight flicker

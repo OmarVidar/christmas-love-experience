@@ -45,7 +45,7 @@ export class InteractionManager {
   private isHoldingSpecial = false;
   private holdCompleted = false;
   private swipeTriggered = false;
-  private readonly holdDurationSec = 0.85;
+  private readonly holdDurationSec = 0.50;
 
   public walkModeActive = false;
   private walkingHeld = false;
@@ -136,8 +136,8 @@ export class InteractionManager {
 
     const dist = Math.hypot(this.curX - this.downX, this.curY - this.downY);
 
-    // Gentle swipe recognition for frost blossom & wax seal!
-    if (!this.swipeTriggered && dist > 32) {
+    // Gentle swipe recognition for frost blossom & wax seal (low 20px threshold eliminates tap/swipe dead zone on mobile!)
+    if (!this.swipeTriggered && dist > 20) {
       const targetHit = this.downHit ?? this.raycastAt(e.clientX, e.clientY);
       if (targetHit && (targetHit.id === 'envelope:seal' || targetHit.id === 'rose:blossom')) {
         this.swipeTriggered = true;
@@ -158,7 +158,13 @@ export class InteractionManager {
     const elapsed = (performance.now() - this.downTime) / 1000;
 
     if (this.isHoldingSpecial && this.downHit && !this.holdCompleted) {
-      this.callbacks.onHoldCancel(this.downHit);
+      // Forgiving mobile hold: releasing past 50% of the short hold still completes gracefully!
+      if (elapsed >= this.holdDurationSec * 0.52) {
+        this.holdCompleted = true;
+        this.callbacks.onHoldComplete(this.downHit);
+      } else {
+        this.callbacks.onHoldCancel(this.downHit);
+      }
     }
 
     if (this.walkingHeld) {
@@ -167,7 +173,7 @@ export class InteractionManager {
     }
 
     // Clean tap gesture (forgiving mobile thumb drift & comfortable tap duration)
-    if (!this.swipeTriggered && !this.holdCompleted && dist < 38 && elapsed < 0.85) {
+    if (!this.swipeTriggered && !this.holdCompleted && dist < 42 && elapsed < 0.90) {
       const tapHit = this.downHit ?? this.raycastAt(e.clientX, e.clientY);
       if (tapHit) {
         this.callbacks.onTapTarget(tapHit, e.clientX, e.clientY);

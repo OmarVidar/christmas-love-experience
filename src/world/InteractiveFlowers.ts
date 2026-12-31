@@ -40,6 +40,8 @@ export class BloomingRose {
   private leaves: THREE.Object3D[] = [];
   private petalMaterial: THREE.MeshStandardMaterial | null = null;
   private coreGlowSprite: THREE.Sprite;
+  private inviteRingMesh: THREE.Mesh;
+  private inviteRingMat: THREE.MeshBasicMaterial;
   private basePos = new THREE.Vector3();
   private baseScale = 1;
 
@@ -173,21 +175,37 @@ export class BloomingRose {
         map: BloomingRose.getGlowTexture(),
         color: palette.glowLightColor,
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.16,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
     );
-    this.coreGlowSprite.position.set(0, 0.085, 0);
-    this.coreGlowSprite.scale.set(0.32, 0.32, 1);
+    this.coreGlowSprite.position.set(0, 0.11, 0);
+    this.coreGlowSprite.scale.set(0.34, 0.34, 1);
     this.blossomHead.add(this.coreGlowSprite);
 
-    // Generous invisible touch hit sphere for effortless mobile tapping
+    // Subtle luminous snow halo ring at the base of interactive buds (only illuminates during Chapter 5!)
+    this.inviteRingMat = new THREE.MeshBasicMaterial({
+      map: BloomingRose.getRingTexture(),
+      color: palette.glowLightColor,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const ringGeo = new THREE.PlaneGeometry(0.58, 0.58);
+    ringGeo.rotateX(-Math.PI * 0.5);
+    this.inviteRingMesh = new THREE.Mesh(ringGeo, this.inviteRingMat);
+    this.inviteRingMesh.position.set(0, 0.032, 0);
+    this.inviteRingMesh.visible = false;
+    this.root.add(this.inviteRingMesh);
+
+    // Generous invisible touch hit sphere covering blossom & upper stem for effortless mobile tapping
     this.hitTarget = new THREE.Mesh(
-      new THREE.SphereGeometry(0.28, 10, 8),
+      new THREE.SphereGeometry(0.34, 12, 10),
       new THREE.MeshBasicMaterial({ visible: false }),
     );
-    this.hitTarget.position.set(0, 0.42, 0);
+    this.hitTarget.position.set(0, 0.38, 0);
     this.hitTarget.userData = { interactableId: `rose:${id}`, rose: this };
     this.root.add(this.hitTarget);
 
@@ -195,6 +213,7 @@ export class BloomingRose {
   }
 
   private static glowTex: THREE.CanvasTexture | null = null;
+  private static ringTex: THREE.CanvasTexture | null = null;
   private static getGlowTexture(): THREE.CanvasTexture {
     if (this.glowTex) return this.glowTex;
     const c = document.createElement('canvas');
@@ -209,6 +228,24 @@ export class BloomingRose {
     ctx.fillRect(0, 0, 96, 96);
     this.glowTex = new THREE.CanvasTexture(c);
     return this.glowTex;
+  }
+
+  private static getRingTexture(): THREE.CanvasTexture {
+    if (this.ringTex) return this.ringTex;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 24, 64, 64, 62);
+    g.addColorStop(0, 'rgba(255,235,205,0.16)');
+    g.addColorStop(0.55, 'rgba(255,222,188,0.10)');
+    g.addColorStop(0.78, 'rgba(255,238,214,0.85)');
+    g.addColorStop(0.90, 'rgba(255,210,180,0.28)');
+    g.addColorStop(1, 'rgba(255,190,165,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    this.ringTex = new THREE.CanvasTexture(c);
+    return this.ringTex;
   }
 
   public setBasePosition(pos: THREE.Vector3): void {
@@ -232,7 +269,19 @@ export class BloomingRose {
 
   public setHoldPreview(progress: number): void {
     if (this.bloomed) return;
-    this.targetBloom = clamp(progress * 0.72, 0, 0.72);
+    this.targetBloom = clamp(progress * 0.78, 0, 0.78);
+  }
+
+  /** Responsive half-bloom preview shimmer when user taps a press-and-hold bud */
+  public nudgePreview(effects?: EnvironmentEffects): void {
+    if (this.bloomed) return;
+    this.targetBloom = Math.max(this.targetBloom, 0.36);
+    this.springVel = 1.9;
+    if (effects) {
+      const worldCenter = new THREE.Vector3();
+      this.blossomHead.getWorldPosition(worldCenter);
+      effects.emitGoldenMotes(worldCenter, 5, 0.2, 0.45);
+    }
   }
 
   public resetToBud(): void {
@@ -314,10 +363,20 @@ export class BloomingRose {
       if (invitePulse && !this.bloomed) {
         this.glowPulse = 0.5 + 0.5 * Math.sin(time * 3.1 + this.swayPhase);
         const gm = this.coreGlowSprite.material as THREE.SpriteMaterial;
-        gm.opacity = 0.22 + this.glowPulse * 0.42;
-        const sc = 0.32 + this.glowPulse * 0.18;
+        gm.opacity = 0.36 + this.glowPulse * 0.44;
+        const sc = 0.38 + this.glowPulse * 0.22;
         this.coreGlowSprite.scale.set(sc, sc, 1);
+
+        this.inviteRingMesh.visible = true;
+        this.inviteRingMat.opacity = 0.34 + this.glowPulse * 0.42;
+        const rs = 0.92 + this.glowPulse * 0.20;
+        this.inviteRingMesh.scale.set(rs, rs, 1);
+      } else {
+        this.inviteRingMat.opacity = damp(this.inviteRingMat.opacity, 0, 5.0, safeDt);
+        this.inviteRingMesh.visible = this.inviteRingMat.opacity > 0.015;
       }
+    } else {
+      this.inviteRingMesh.visible = false;
     }
   }
 }

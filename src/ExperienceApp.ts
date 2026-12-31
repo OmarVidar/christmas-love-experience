@@ -78,6 +78,7 @@ export class ExperienceApp {
   private elapsedTime = 0;
   private disposed = false;
   private gardenAllBloomedAt: number | null = null;
+  private ivoryTapCount = 0;
   private pondLookBackTimer = 0;
   private pondContinueShown = false;
   private mailboxAnimPhase: 'idle' | 'opening' | 'reaching' | 'done' = 'idle';
@@ -593,10 +594,10 @@ export class ExperienceApp {
 
         this.cameraDirector.setShot(
           {
-            position: new THREE.Vector3(1.15, 1.38, 10.6),
-            lookAt: new THREE.Vector3(0.42, 1.05, 6.2),
+            position: new THREE.Vector3(1.45, 1.48, 11.15),
+            lookAt: new THREE.Vector3(0.72, 1.10, 6.25),
             fov: 42,
-            portraitDistanceScale: 1.18,
+            portraitDistanceScale: 1.26,
           },
           2.5,
         );
@@ -620,18 +621,22 @@ export class ExperienceApp {
 
       case 'CH5_GARDEN_BLOOM': {
         this.gardenAllBloomedAt = null;
+        this.ivoryTapCount = 0;
         this.couple.handsConnected = false;
         const gc = this.layout.gardenCenter;
-        // Keep exact natural left/right sides from walking in (GF on -X, BF on +X) with clean 0.88m spacing & inward gaze toward the roses!
+        // Place couple gracefully on the far edge of the snowy rose diamond, facing forward toward the 4 glowing buds & viewer
+        // so both characters are cleanly separated (0.88m) and you see girlfriend beam with delight on every bloom!
         this.couple.setTargetFormation(
-          new THREE.Vector3(gc.x - 0.44, 0, gc.z + 1.12),
-          new THREE.Vector3(gc.x + 0.44, 0, gc.z + 1.12),
-          Math.PI * 0.95,
-          Math.PI * 1.09,
-          4.8,
+          new THREE.Vector3(gc.x - 0.44, 0, gc.z - 1.55),
+          new THREE.Vector3(gc.x + 0.44, 0, gc.z - 1.55),
+          0.16,
+          -0.16,
+          4.2,
         );
         this.couple.girlfriend.setPose('idle');
         this.couple.boyfriend.setPose('idle');
+        this.couple.girlfriend.targetHeadPitch = 0.08;
+        this.couple.boyfriend.targetHeadPitch = 0.08;
 
         // Restore already-bloomed buds if resuming
         for (const gr of this.world.gardenRoses) {
@@ -642,13 +647,23 @@ export class ExperienceApp {
           }
         }
 
-        this.ui.setCopy(copy.ch5GardenHeadline, copy.ch5GardenSubline, 'Tap, hold, or brush each rosebud');
+        const bloomedCount = this.world.gardenRoses.filter((r) => r.bloomed).length;
+        if (bloomedCount >= this.world.gardenRoses.length) {
+          this.gardenAllBloomedAt = this.elapsedTime;
+        }
+        const initialHint =
+          bloomedCount >= this.world.gardenRoses.length
+            ? ''
+            : bloomedCount === 0
+              ? 'Touch each glowing rosebud (0 of 4)'
+              : `${bloomedCount} of 4 roses bloomed · Touch the remaining buds`;
+        this.ui.setCopy(copy.ch5GardenHeadline, copy.ch5GardenSubline, initialHint);
         this.cameraDirector.setShot(
           {
-            position: new THREE.Vector3(-1.35, 2.38, 4.45),
-            lookAt: new THREE.Vector3(-1.85, 0.58, -0.32),
-            fov: 44,
-            portraitDistanceScale: 1.24,
+            position: new THREE.Vector3(gc.x, 2.38, gc.z + 3.85),
+            lookAt: new THREE.Vector3(gc.x, 0.54, gc.z - 0.05),
+            fov: 43,
+            portraitDistanceScale: 1.20,
           },
           2.2,
         );
@@ -779,10 +794,10 @@ export class ExperienceApp {
 
         this.cameraDirector.setShot(
           {
-            position: new THREE.Vector3(2.95, 1.32, -6.55),
-            lookAt: new THREE.Vector3(1.52, 0.55, -9.35),
-            fov: 40,
-            portraitDistanceScale: 1.24,
+            position: new THREE.Vector3(1.85, 2.25, -4.10),
+            lookAt: new THREE.Vector3(1.82, 0.45, -9.35),
+            fov: 44,
+            portraitDistanceScale: 1.28,
           },
           2.0,
         );
@@ -996,9 +1011,14 @@ export class ExperienceApp {
       const rose = hit.object.userData.rose as BloomingRose | undefined;
       if (!rose || rose.bloomed) return;
       if (rose.interactionType === 'hold') {
-        // Gentle hint if user taps the press-and-hold ivory rose quickly
-        this.ui.showWhisper('Press and hold gently to let the ivory rose unfold…', 2400);
-        return;
+        this.ivoryTapCount += 1;
+        // First brief tap gives an immediate responsive shimmer & gentle cue; holding 0.5s OR a second tap blooms it so mobile users never get stuck!
+        if (this.ivoryTapCount === 1) {
+          rose.nudgePreview(this.effects);
+          this.audio.playLanternChime();
+          this.ui.showWhisper('Hold the ivory rose for a moment to let it unfold…', 2600);
+          return;
+        }
       }
       this.bloomGardenRose(rose);
       return;
@@ -1131,18 +1151,27 @@ export class ExperienceApp {
     this.story.bloomedFlowers.add(rose.id);
     this.story.saveProgress();
 
+    // Subtle mobile haptic touch confirmation when supported
+    try {
+      navigator.vibrate?.(14);
+    } catch {
+      // Ignore on unsupported browsers
+    }
+
     const idx = this.world.gardenRoses.indexOf(rose);
     this.audio.playFlowerBloom(idx >= 0 ? idx : 0);
     this.edgeFlowers.reactToBloom();
     this.edgeFlowers.setChapterProgress(5, this.story.bloomedFlowers.size);
-    this.couple.girlfriend.triggerDelight(1.5);
+    this.couple.girlfriend.triggerDelight(1.65);
 
     const whisperInfo = PERSONALIZATION.flowerWhispers.find((w) => w.id === rose.id);
     if (whisperInfo) {
       this.ui.showWhisper(whisperInfo.whisper, 3400);
     }
 
-    const remaining = this.world.gardenRoses.filter((r) => !r.bloomed).length;
+    const total = this.world.gardenRoses.length;
+    const bloomed = this.world.gardenRoses.filter((r) => r.bloomed).length;
+    const remaining = total - bloomed;
     if (remaining === 0) {
       this.ui.setHint('');
       this.gardenAllBloomedAt = this.elapsedTime;
@@ -1150,9 +1179,11 @@ export class ExperienceApp {
       const last = this.world.gardenRoses.find((r) => !r.bloomed)!;
       this.ui.setHint(
         last.interactionType === 'hold'
-          ? 'One last bud — press & hold gently'
-          : 'One last bud waiting to bloom',
+          ? '3 of 4 bloomed · Hold the ivory rose gently'
+          : '3 of 4 bloomed · One last glowing bud left',
       );
+    } else {
+      this.ui.setHint(`${bloomed} of ${total} bloomed · Touch the glowing buds`);
     }
   }
 
