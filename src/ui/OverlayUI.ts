@@ -39,6 +39,7 @@ export class OverlayUI {
   private whisperTimer: number | null = null;
   private headlineTimer: number | null = null;
   private typewriterTimer: number | null = null;
+  private autoAdvanceTimer: number | null = null;
   private typewriterSkipFn: (() => void) | null = null;
   private onCloseLetterCb?: () => void;
 
@@ -257,13 +258,17 @@ export class OverlayUI {
     }
   }
 
-  public openLetter(onClose: () => void): void {
+  public openLetter(
+    onClose: () => void,
+    options?: { autoAdvance?: boolean; getMusicTime?: () => number | null },
+  ): void {
     this.onCloseLetterCb = onClose;
     this.stopLetterTypewriter();
     this.letterScroll.scrollTop = 0;
+    this.btnCloseLetter.textContent = options?.autoAdvance ? 'Watch the sky now' : 'Return to the snow';
     this.letterOverlay.setAttribute('aria-hidden', 'false');
     this.letterOverlay.classList.add('is-open');
-    this.startLetterTypewriter();
+    this.startLetterTypewriter(Boolean(options?.autoAdvance), options?.getMusicTime);
     window.setTimeout(() => this.letterScroll.focus(), 400);
   }
 
@@ -278,40 +283,85 @@ export class OverlayUI {
       window.clearTimeout(this.typewriterTimer);
       this.typewriterTimer = null;
     }
+    if (this.autoAdvanceTimer !== null) {
+      window.clearTimeout(this.autoAdvanceTimer);
+      this.autoAdvanceTimer = null;
+    }
     this.typewriterSkipFn = null;
   }
 
-  /** Smoothly writes the greeting, paragraphs, closing, and signature letter-by-letter! */
-  private startLetterTypewriter(): void {
+  /**
+   * Smoothly writes the greeting, heartfelt note, Discord P.S., closing, and signature
+   * letter-by-letter inside zero-jump ghost-sized containers so the stationery stays
+   * dead-center on screen without shifting! Once done, automatically launches the fireworks
+   * synced smoothly into 0:59 of the song!
+   */
+  private startLetterTypewriter(autoAdvance: boolean, getMusicTime?: () => number | null): void {
     const cfg = PERSONALIZATION.letter;
     const greetingEl = document.getElementById('letter-greeting')!;
     const bodyEl = document.getElementById('letter-body')!;
-    const memEl = document.getElementById('letter-memories')!;
     const closingEl = document.getElementById('letter-closing')!;
     const sigEl = document.getElementById('letter-signature')!;
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const paraEls = Array.from(bodyEl.querySelectorAll('p'));
 
-    const segments: Array<{ el: HTMLElement; text: string; speedMs: number; pauseAfterMs: number }> = [
-      { el: greetingEl, text: cfg.greeting, speedMs: 42, pauseAfterMs: 360 },
+    const rawSegments: Array<{ el: HTMLElement; text: string; speedMs: number; pauseAfterMs: number }> = [
+      { el: greetingEl, text: cfg.greeting, speedMs: 42, pauseAfterMs: 320 },
       ...paraEls.map((el, idx) => ({
         el,
         text: cfg.paragraphs[idx] ?? '',
         speedMs: idx === 0 ? 28 : 22,
-        pauseAfterMs: idx === 0 ? 480 : 340,
+        pauseAfterMs: idx === 0 ? 440 : 320,
       })),
-      { el: closingEl, text: cfg.closing, speedMs: 42, pauseAfterMs: 240 },
+      { el: closingEl, text: cfg.closing, speedMs: 42, pauseAfterMs: 220 },
       { el: sigEl, text: cfg.signature, speedMs: 75, pauseAfterMs: 0 },
     ];
 
-    const revealAllInstantly = (): void => {
-      this.stopLetterTypewriter();
-      for (const seg of segments) {
-        seg.el.textContent = seg.text;
-        seg.el.classList.remove('is-typing');
+    // Wrap each element with an invisible full-text ghost + absolute live span so card height stays 100% centered & locked!
+    const segments = rawSegments.map((s) => {
+      s.el.innerHTML = '';
+      const wrap = document.createElement('span');
+      wrap.className = 'tw-wrap';
+      const ghost = document.createElement('span');
+      ghost.className = 'tw-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.textContent = s.text;
+      const live = document.createElement('span');
+      live.className = 'tw-live';
+      wrap.append(ghost, live);
+      s.el.appendChild(wrap);
+      return { ...s, live };
+    });
+
+    const scheduleAutoFireworks = (): void => {
+      if (!autoAdvance || this.autoAdvanceTimer !== null) return;
+      // If the song is already naturally approaching 0:59 (between 51s and 57.2s), wait the exact
+      // remaining seconds so the transition lands organically on 0:59 with ZERO crossfade needed!
+      let delayMs = 2800;
+      const curSongTime = getMusicTime?.() ?? null;
+      if (curSongTime !== null && curSongTime >= 51.0 && curSongTime <= 57.4) {
+        delayMs = Math.max(1200, Math.round((57.4 - curSongTime) * 1000));
       }
-      memEl.classList.add('is-revealed');
+      this.btnCloseLetter.textContent = 'Look up at the sky…';
+      this.autoAdvanceTimer = window.setTimeout(() => {
+        this.autoAdvanceTimer = null;
+        this.closeLetter();
+        this.onCloseLetterCb?.();
+      }, delayMs);
+    };
+
+    const revealAllInstantly = (): void => {
+      if (this.typewriterTimer !== null) {
+        window.clearTimeout(this.typewriterTimer);
+        this.typewriterTimer = null;
+      }
+      this.typewriterSkipFn = null;
+      for (const seg of segments) {
+        seg.live.textContent = seg.text;
+        seg.live.classList.remove('is-typing');
+      }
+      scheduleAutoFireworks();
     };
 
     if (reducedMotion) {
@@ -319,11 +369,6 @@ export class OverlayUI {
       return;
     }
 
-    for (const seg of segments) {
-      seg.el.textContent = '';
-      seg.el.classList.remove('is-typing');
-    }
-    memEl.classList.remove('is-revealed');
     this.typewriterSkipFn = revealAllInstantly;
 
     let segIdx = 0;
@@ -333,39 +378,31 @@ export class OverlayUI {
       if (segIdx >= segments.length) {
         this.typewriterTimer = null;
         this.typewriterSkipFn = null;
-        memEl.classList.add('is-revealed');
+        scheduleAutoFireworks();
         return;
       }
 
       const seg = segments[segIdx];
-      seg.el.classList.add('is-typing');
-      charIdx++;
-      seg.el.textContent = seg.text.slice(0, charIdx);
-
-      // Keep the actively written line gently in view on smaller mobile viewports
-      if (charIdx % 14 === 0 && this.letterScroll.scrollHeight > this.letterScroll.clientHeight) {
-        this.letterScroll.scrollTo({
-          top: this.letterScroll.scrollHeight,
-          behavior: 'smooth',
-        });
+      seg.live.classList.add('is-typing');
+      if (charIdx === 0) {
+        seg.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
+      charIdx++;
+      seg.live.textContent = seg.text.slice(0, charIdx);
 
       if (charIdx >= seg.text.length) {
-        seg.el.classList.remove('is-typing');
+        seg.live.classList.remove('is-typing');
         segIdx++;
         charIdx = 0;
-        if (segIdx === segments.length - 2) {
-          memEl.classList.add('is-revealed');
-        }
         this.typewriterTimer = window.setTimeout(step, seg.pauseAfterMs);
         return;
       }
 
       const ch = seg.text[charIdx - 1];
-      const extraPause = ch === '.' || ch === '!' || ch === '?' ? 160 : ch === ',' || ch === ':' ? 85 : 0;
+      const extraPause = ch === '.' || ch === '!' || ch === '?' ? 150 : ch === ',' || ch === ':' ? 80 : 0;
       this.typewriterTimer = window.setTimeout(step, seg.speedMs + extraPause);
     };
 
-    this.typewriterTimer = window.setTimeout(step, 520);
+    this.typewriterTimer = window.setTimeout(step, 480);
   }
 }

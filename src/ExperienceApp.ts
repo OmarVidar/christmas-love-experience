@@ -621,11 +621,11 @@ export class ExperienceApp {
         this.gardenAllBloomedAt = null;
         this.couple.handsConnected = false;
         const gc = this.layout.gardenCenter;
-        // Place couple gracefully on the far edge of the snowy rose diamond, facing forward toward the 4 glowing buds & viewer
-        // so both characters are cleanly separated (0.88m) and you see girlfriend beam with delight on every bloom!
+        // Place couple gracefully beyond the wide floral aisle, facing forward toward the 4 flanking glowing buds & viewer
+        // with zero path overlap against any rose and clean 0.84m spacing!
         this.couple.setTargetFormation(
-          new THREE.Vector3(gc.x - 0.44, 0, gc.z - 1.55),
-          new THREE.Vector3(gc.x + 0.44, 0, gc.z - 1.55),
+          new THREE.Vector3(gc.x - 0.42, 0, gc.z - 2.05),
+          new THREE.Vector3(gc.x + 0.42, 0, gc.z - 2.05),
           0.16,
           -0.16,
           4.2,
@@ -657,10 +657,10 @@ export class ExperienceApp {
         this.ui.setCopy(copy.ch5GardenHeadline, copy.ch5GardenSubline, initialHint);
         this.cameraDirector.setShot(
           {
-            position: new THREE.Vector3(gc.x, 2.38, gc.z + 3.85),
-            lookAt: new THREE.Vector3(gc.x, 0.54, gc.z - 0.05),
+            position: new THREE.Vector3(-1.55, 2.75, 4.95),
+            lookAt: new THREE.Vector3(-1.55, 0.50, -0.35),
             fov: 43,
-            portraitDistanceScale: 1.20,
+            portraitDistanceScale: 1.26,
           },
           2.2,
         );
@@ -887,9 +887,18 @@ export class ExperienceApp {
         this.envelopeCloseup.hide();
         this.ui.setCopy('', '', '');
         this.interactions.setTargets([]);
-        this.ui.openLetter(() => {
-          this.story.transition('CH11_FIREWORKS');
-        });
+        // Automatically flow into the 0:59 sky fireworks once the letter finishes typing on first read;
+        // if re-reading from the finale, let the reader take as long as they like!
+        const fromFinale = _prev === 'CH11_FINALE';
+        this.ui.openLetter(
+          () => {
+            this.story.transition(fromFinale ? 'CH11_FINALE' : 'CH11_FIREWORKS');
+          },
+          {
+            autoAdvance: !fromFinale,
+            getMusicTime: () => this.audio.getMusicTime(),
+          },
+        );
         break;
       }
 

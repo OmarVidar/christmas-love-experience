@@ -94,6 +94,11 @@ export class SoundscapeEngine {
     return this.unlocked && !this.muted;
   }
 
+  public getMusicTime(): number | null {
+    if (!this.musicEl || this.musicEl.paused) return null;
+    return Number.isFinite(this.musicEl.currentTime) ? this.musicEl.currentTime : null;
+  }
+
   public unlock(): void {
     this.initMusicDecks();
 
