@@ -306,16 +306,36 @@ export class OverlayUI {
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const paraEls = Array.from(bodyEl.querySelectorAll('p'));
 
+    // Dynamically calibrate typing pace to the live song clock so the full letter finishes writing
+    // with a comfortable reading pause right before 0:58.2 (landing fireworks organically on 0:59.0)!
+    const songNow = autoAdvance ? (getMusicTime?.() ?? null) : null;
+    const totalChars =
+      cfg.greeting.length +
+      cfg.paragraphs.reduce((acc, p) => acc + p.length, 0) +
+      cfg.closing.length +
+      cfg.signature.length;
+
+    let charMs = 22;
+    let pauseScale = 1.0;
+    if (autoAdvance && songNow !== null && songNow < 56.5) {
+      // Target typing finish ~2.6s before the 58.2s firework handoff so he gets a cozy beat to savor it!
+      const availForTypingSec = Math.max(5.5, Math.min(15.5, 58.2 - songNow - 2.6));
+      const fixedPausesSec = 1.15;
+      const budgetMs = Math.max(4200, (availForTypingSec - fixedPausesSec) * 1000);
+      charMs = Math.max(10, Math.min(28, budgetMs / Math.max(1, totalChars)));
+      pauseScale = charMs < 16 ? 0.6 : 1.0;
+    }
+
     const rawSegments: Array<{ el: HTMLElement; text: string; speedMs: number; pauseAfterMs: number }> = [
-      { el: greetingEl, text: cfg.greeting, speedMs: 42, pauseAfterMs: 320 },
+      { el: greetingEl, text: cfg.greeting, speedMs: Math.round(charMs * 1.35), pauseAfterMs: Math.round(280 * pauseScale) },
       ...paraEls.map((el, idx) => ({
         el,
         text: cfg.paragraphs[idx] ?? '',
-        speedMs: idx === 0 ? 28 : 22,
-        pauseAfterMs: idx === 0 ? 440 : 320,
+        speedMs: Math.round(idx === 0 ? charMs * 1.05 : charMs * 0.92),
+        pauseAfterMs: Math.round((idx === 0 ? 380 : 260) * pauseScale),
       })),
-      { el: closingEl, text: cfg.closing, speedMs: 42, pauseAfterMs: 220 },
-      { el: sigEl, text: cfg.signature, speedMs: 75, pauseAfterMs: 0 },
+      { el: closingEl, text: cfg.closing, speedMs: Math.round(charMs * 1.3), pauseAfterMs: Math.round(180 * pauseScale) },
+      { el: sigEl, text: cfg.signature, speedMs: Math.round(charMs * 2.1), pauseAfterMs: 0 },
     ];
 
     // Wrap each element with an invisible full-text ghost + absolute live span so card height stays 100% centered & locked!
@@ -336,12 +356,15 @@ export class OverlayUI {
 
     const scheduleAutoFireworks = (): void => {
       if (!autoAdvance || this.autoAdvanceTimer !== null) return;
-      // If the song is already naturally approaching 0:59 (between 51s and 57.2s), wait the exact
-      // remaining seconds so the transition lands organically on 0:59 with ZERO crossfade needed!
-      let delayMs = 2800;
+      // Lock the handoff precisely to 58.2s so the 0.8s rocket launch detonates right at exact 0:59.0
+      // with ZERO audio cut or split!
+      let delayMs = 2400;
       const curSongTime = getMusicTime?.() ?? null;
-      if (curSongTime !== null && curSongTime >= 51.0 && curSongTime <= 57.4) {
-        delayMs = Math.max(1200, Math.round((57.4 - curSongTime) * 1000));
+      if (curSongTime !== null && curSongTime < 58.15) {
+        // Wait cleanly for exact 58.2s (even if user tapped fast and reached the letter early!)
+        delayMs = Math.max(900, Math.round((58.2 - curSongTime) * 1000));
+      } else if (curSongTime !== null && curSongTime >= 58.15) {
+        delayMs = 1400;
       }
       this.btnCloseLetter.textContent = 'Look up at the sky…';
       this.autoAdvanceTimer = window.setTimeout(() => {

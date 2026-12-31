@@ -269,12 +269,11 @@ export class FireworksShow {
     this.textPoints.geometry.attributes.position.needsUpdate = true;
     for (const sp of this.rocketHeads) sp.visible = false;
 
-    // Rockets rise gracefully during the seamless crossfade buildup so the FIRST BIG DOUBLE EXPLOSION
-    // hits right on exact 0:59.0 of the song, building to "Merry Christmas, Turan" at the chorus peak!
-    const drop = Math.max(0.85, dropDelaySec);
+    // Rockets rise during the final buildup so the FIRST BIG DOUBLE EXPLOSION hits right on exact 0:59.0!
+    const drop = Math.max(0.65, dropDelaySec);
     this.rockets = [
       {
-        launchAt: Math.max(0.05, drop - 1.25),
+        launchAt: Math.max(0.02, drop - 0.82),
         burstAt: drop,
         start: new THREE.Vector3(-2.6, 0.4, -24.5),
         apex: new THREE.Vector3(-2.1, 5.1, -24.5),
@@ -283,7 +282,7 @@ export class FireworksShow {
         bursted: false,
       },
       {
-        launchAt: Math.max(0.12, drop - 1.15),
+        launchAt: Math.max(0.06, drop - 0.76),
         burstAt: drop + 0.08,
         start: new THREE.Vector3(1.2, 0.4, -24.8),
         apex: new THREE.Vector3(0.85, 5.5, -24.8),

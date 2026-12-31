@@ -153,11 +153,11 @@ export class SoundscapeEngine {
     const incoming = this.cueEl;
     if (!active || !incoming) return 1.2;
 
-    // If the playing track is already naturally within [targetSec - 4.5s .. targetSec + 2.0s],
-    // NEVER cut or interrupt it — just swell smoothly into the drop!
-    if (!active.paused && active.currentTime >= targetSec - 4.5 && active.currentTime <= targetSec + 2.0) {
-      this.rampMusicGain(this.musicGain, active, this.muted ? 0.0001 : targetVolume, 1.2);
-      return Math.max(0.15, Math.min(2.4, targetSec - active.currentTime));
+    // If the playing track is already naturally within [targetSec - 4.5s .. targetSec + 1.5s],
+    // NEVER cut, seek, or crossfade — let the exact original stream glide straight into 0:59.0!
+    if (!active.paused && active.currentTime >= targetSec - 4.5 && active.currentTime <= targetSec + 1.5) {
+      this.rampMusicGain(this.musicGain, active, this.muted ? 0.0001 : targetVolume, 0.9);
+      return Math.max(0.65, Math.min(2.4, targetSec - active.currentTime));
     }
 
     const startFromSec = Math.max(0, targetSec - fadeDurationSec);

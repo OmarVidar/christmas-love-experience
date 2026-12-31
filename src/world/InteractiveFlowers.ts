@@ -403,8 +403,8 @@ export class BouquetChoreography {
 
   private active = false;
   private completed = false;
-  private progress = 0; // 0..1 across ~6.2 seconds
-  private readonly duration = 6.2;
+  private progress = 0; // 0..1 across ~4.0 seconds (musically paced for the 0:59 fireworks finale!)
+  private readonly duration = 4.0;
 
   private sourceRoses: BloomingRose[] = [];
   private startWorldPositions: THREE.Vector3[] = [];
